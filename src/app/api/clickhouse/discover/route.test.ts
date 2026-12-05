@@ -296,4 +296,23 @@ describe("Discover API Route", () => {
       ),
     ).toBe(true);
   });
+
+  it("normalizes the count sort alias case-insensitively", async () => {
+    const res = await GET(dataReq("&groupBy=level&orderBy=Count:desc"));
+    expect(res.status).toBe(200);
+    expect(
+      mockQuery.mock.calls.some(([sql]) =>
+        /ORDER BY `count` DESC/.test(String(sql)),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps the default order when every sort column is empty", async () => {
+    const res = await GET(dataReq("&orderBy=,"));
+    expect(res.status).toBe(200);
+    const sqls = mockQuery.mock.calls.map(([sql]) => String(sql));
+    for (const sql of sqls) {
+      expect(sql).not.toMatch(/ORDER BY ($|\n|\r)/);
+    }
+  });
 });

@@ -359,7 +359,10 @@ export async function GET(request: Request) {
         .map(parseSortParam)
         .filter(({ col }) => col)
         .map(({ col, dir }) => `${quoteIdentifier(col)} ${dir}`);
-      orderByClause = `ORDER BY ${sorts.join(", ")}`;
+      // Skip entirely empty sort lists (e.g. "orderBy=,") and keep the default
+      if (sorts.length > 0) {
+        orderByClause = `ORDER BY ${sorts.join(", ")}`;
+      }
     }
 
 // 2b. Single Query branch (for Group By or ORDER BY)
@@ -391,7 +394,13 @@ export async function GET(request: Request) {
         const validSorts = orderByParam
           .split(",")
           .map(parseSortParam)
-          .filter(({ col }) => groupCols.includes(col) || col.toLowerCase() === "count");
+          .filter(({ col }) => groupCols.includes(col) || col.toLowerCase() === "count")
+          // The SQL alias is lowercase `count`; normalize the matched column so
+          // case variants like `Count` emit valid SQL (identifiers are case-sensitive)
+          .map(({ col, dir }) => ({
+            col: col.toLowerCase() === "count" ? "count" : col,
+            dir,
+          }));
 
         // Rebuild orderByClause with only valid columns
         if (validSorts.length > 0) {
