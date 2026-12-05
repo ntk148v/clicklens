@@ -109,6 +109,24 @@ describe("validateSqlStatement", () => {
     expect(result6.valid).toBe(false);
   });
 
+  test.each([
+    "SELECT * FROM urlCluster('c', 'http://x', CSV, 'a String')",
+    "SELECT * FROM executable('x.sh', CSV, 'a String')",
+    "SELECT * FROM mongodb('h', 'd', 'c', 'u', 'p', 'a String')",
+    "SELECT * FROM sqlite('db', 't')",
+    "SELECT * FROM redis('h', 'k', 'k String')",
+    "SELECT * FROM azureBlobStorage('c', 'b', 'p')",
+    "SELECT * FROM iceberg('s3://b/t')",
+    "SELECT * FROM deltaLake('s3://b/t')",
+    "SELECT * FROM hudi('s3://b/t')",
+    "SELECT * FROM hdfsCluster('c', 'hdfs://x', CSV)",
+    "SELECT * FROM `url`('http://x', CSV, 'a String')",
+    'SELECT * FROM "file"(\'x\')',
+  ])("blocks %s", (sql) => expect(validateSqlStatement(sql).valid).toBe(false));
+
+  test("allows a column named url", () =>
+    expect(validateSqlStatement("SELECT url FROM t").valid).toBe(true));
+
   test("rejects empty input", () => {
     const result = validateSqlStatement("");
     expect(result.valid).toBe(false);
