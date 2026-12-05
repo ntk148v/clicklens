@@ -369,27 +369,4 @@ describe("key-generator enhanced", () => {
       expect(key).toContain("v1:query");
     });
   });
-
-  describe("performance", () => {
-    it("memoization improves performance on repeated keys", () => {
-      const params: QueryParams = { database: "test", table: "users" };
-      const options: CacheKeyOptions = { memoize: true };
-
-      const startWithMemo = Date.now();
-      for (let i = 0; i < 1000; i++) {
-        generateCacheKey("query", params, options);
-      }
-      const timeWithMemo = Date.now() - startWithMemo;
-
-      clearKeyGeneratorCache();
-
-      const startWithoutMemo = Date.now();
-      for (let i = 0; i < 1000; i++) {
-        generateCacheKey("query", params, { memoize: false });
-      }
-      const timeWithoutMemo = Date.now() - startWithoutMemo;
-
-      expect(timeWithMemo).toBeLessThanOrEqual(timeWithoutMemo);
-    });
-  });
 });

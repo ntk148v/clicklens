@@ -1,6 +1,38 @@
-import { describe, it, expect, vi, beforeEach } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll, afterEach } from "bun:test";
+import { cleanup, render, screen } from "@testing-library/react";
+import * as realTable from "@tanstack/react-table";
+import * as realVirtual from "@tanstack/react-virtual";
 import { VirtualizedResultGrid } from "@/components/sql/VirtualizedResultGrid";
+
+// Mocks pass through to the real modules unless this suite is active, so they
+// do not leak into other test files in the same Bun process.
+let mocksActive = false;
+const realTableExports = { ...realTable };
+const realVirtualExports = { ...realVirtual };
+
+function passThrough<T extends Record<string, unknown>>(
+  real: T,
+  mocked: Record<string, unknown>,
+): T {
+  const result: Record<string, unknown> = { ...real };
+  for (const key of Object.keys(mocked)) {
+    const mockFn = mocked[key] as (...args: unknown[]) => unknown;
+    const realFn = real[key] as (...args: unknown[]) => unknown;
+    result[key] = (...args: unknown[]) =>
+      mocksActive ? mockFn(...args) : realFn(...args);
+  }
+  return result as T;
+}
+
+beforeAll(() => {
+  mocksActive = true;
+});
+afterEach(() => {
+  cleanup();
+});
+afterAll(() => {
+  mocksActive = false;
+});
 
 vi.mock("@tanstack/react-virtual", () => {
   const mockVirtualizer = {
@@ -13,9 +45,9 @@ vi.mock("@tanstack/react-virtual", () => {
     scrollToIndex: vi.fn(),
     scrollToOffset: vi.fn(),
   };
-  return {
+  return passThrough(realVirtualExports, {
     useVirtualizer: vi.fn(() => mockVirtualizer),
-  };
+  });
 });
 
 vi.mock("@tanstack/react-table", () => {
@@ -34,7 +66,7 @@ vi.mock("@tanstack/react-table", () => {
     ]),
   });
 
-  return {
+  return passThrough(realTableExports, {
     useReactTable: vi.fn(() => ({
       getHeaderGroups: vi.fn(() => [
         {
@@ -80,7 +112,7 @@ vi.mock("@tanstack/react-table", () => {
     getSortedRowModel: vi.fn(),
     getPaginationRowModel: vi.fn(),
     flexRender: vi.fn((component: unknown) => component),
-  };
+  });
 });
 
 Object.assign(navigator, {
@@ -188,12 +220,14 @@ describe("VirtualizedResultGrid", () => {
       expect(virtualContainer).toBeInTheDocument();
     });
 
-    it("should position rows correctly with translateY", () => {
+    it("should position rows in order using spacer rows instead of transforms", () => {
       const { container } = render(
         <VirtualizedResultGrid data={mockData} meta={mockMeta} />
       );
-      const firstRow = container.querySelector('[data-index="0"]');
-      expect(firstRow).toHaveStyle({ transform: "translateY(0px)" });
+      const rows = Array.from(container.querySelectorAll("[data-index]"));
+      expect(rows[0]).toHaveAttribute("data-index", "0");
+      expect(rows[1]).toHaveAttribute("data-index", "1");
+      expect(rows[0].previousElementSibling).toBeNull();
     });
   });
 
