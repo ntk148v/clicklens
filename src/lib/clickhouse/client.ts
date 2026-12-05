@@ -1,7 +1,8 @@
 /**
  * ClickHouse Client Factory
  * Creates or retrieves a cached ClickHouse client using @clickhouse/client (HTTP interface).
- * Clients are cached by (host, port, username, database) to enable HTTP keep-alive reuse.
+ * Clients are cached by (host, port, secure, verifySsl, username, password hash, database, settings)
+ * to enable HTTP keep-alive reuse.
  */
 
 import { createHash } from "crypto";
@@ -51,6 +52,18 @@ function buildCacheKey(config: ClickHouseConfig): string {
   return `${config.host}:${config.port}:${config.secure}:${config.verifySsl}:${config.username}:${passwordHash}:${config.database || "default"}:${settingsKey}`;
 }
 
+/** Close a client in the background. Close errors must never escape. */
+function closeQuietly(client: ClickHouseClient): void {
+  try {
+    const { close } = client as ClickHouseClientImpl & {
+      close?: () => Promise<void> | void;
+    };
+    void Promise.resolve(close?.call(client)).catch(() => {});
+  } catch {
+    // Ignore synchronous close errors
+  }
+}
+
 function evictStaleClients(): void {
   const now = Date.now();
   const keysToDelete: string[] = [];
@@ -70,9 +83,7 @@ function evictStaleClients(): void {
     const entry = clientCache.get(key);
     if (entry) {
       // Close underlying connection if possible
-      (
-        entry.client as ClickHouseClientImpl & { close?: () => void }
-      )?.close?.();
+      closeQuietly(entry.client);
       clientCache.delete(key);
     }
   }
@@ -85,9 +96,7 @@ function evictStaleClients(): void {
     const toEvict = sorted.slice(0, sorted.length - MAX_CACHED_CLIENTS);
 
     for (const [key, entry] of toEvict) {
-      (
-        entry.client as ClickHouseClientImpl & { close?: () => void }
-      )?.close?.();
+      closeQuietly(entry.client);
       clientCache.delete(key);
     }
   }
@@ -95,7 +104,7 @@ function evictStaleClients(): void {
 
 /**
  * Create or retrieve a cached ClickHouse client.
- * Clients with the same (host, port, username, database, settings) reuse HTTP connections.
+ * Clients with the same connection config (see buildCacheKey) reuse HTTP connections.
  */
 export function createClient(config: ClickHouseConfig): ClickHouseClient {
   const resolvedConfig = config;
@@ -138,9 +147,7 @@ export function createUncachedClient(
 export function clearClientCache(): void {
   // Close all connections before clearing
   for (const [, entry] of clientCache) {
-    (
-      entry.client as ClickHouseClientImpl & { close?: () => void }
-    )?.close?.();
+    closeQuietly(entry.client);
   }
   clientCache.clear();
 
