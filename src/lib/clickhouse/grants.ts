@@ -11,16 +11,18 @@ import { type ClickHouseConfig } from "./config";
 import { escapeSqlString } from "./utils";
 
 /**
- * Check if a user has global access using SHOW GRANTS.
+ * Read a user's global (*.*) grants using SHOW GRANTS.
  *
  * Uses LENS_USER to run SHOW GRANTS FOR the target user.
  * SHOW GRANTS always returns the consolidated effective grants
  * from all sources (SQL, XML config, access_management).
+ * `select` is true for SELECT ON *.*, `all` is true for ALL ON *.*.
  */
-export async function hasGlobalAccessViaShowGrants(
+export async function getGlobalGrantsViaShowGrants(
   lensConfig: ClickHouseConfig,
   username: string,
-): Promise<boolean> {
+): Promise<{ select: boolean; all: boolean }> {
+  const found = { select: false, all: false };
   try {
     const client = createClient(lensConfig);
     const safeUser = escapeSqlString(username);
@@ -31,12 +33,19 @@ export async function hasGlobalAccessViaShowGrants(
     // SHOW GRANTS returns rows with a single column (name varies).
     // Use Object.values to get the value regardless of column name.
     // Each row is like: "GRANT ALL ON *.* TO default WITH GRANT OPTION"
-    return grants.some((row) => {
+    for (const row of grants) {
       const line = Object.values(row)[0] || "";
-      return /GRANT\s+(ALL|SELECT)\s+ON\s+\*\.\*/.test(line);
-    });
+      const match = /^GRANT\s+(.+?)\s+ON\s+\*\.\*\s/.exec(line);
+      if (!match) continue;
+      const privileges = match[1].split(",").map((p) => p.trim());
+      if (privileges.includes("ALL") || privileges.includes("ALL PRIVILEGES")) {
+        found.all = true;
+      }
+      if (privileges.includes("SELECT")) found.select = true;
+    }
+    return found;
   } catch {
-    return false;
+    return { select: false, all: false };
   }
 }
 

@@ -271,8 +271,8 @@ describe("RBAC Configuration", () => {
       const fs = await import("fs");
       const authPath = "src/lib/auth/authorization.ts";
       const content = fs.readFileSync(authPath, "utf-8");
-      const caseExecutePos = content.indexOf('case "canExecuteQueries":');
-      const caseDiscoverPos = content.indexOf('case "canDiscover":');
+      const caseExecutePos = content.indexOf('permission: "canExecuteQueries"');
+      const caseDiscoverPos = content.indexOf('permission: "canDiscover"');
       expect(caseExecutePos).toBeGreaterThan(-1);
       expect(caseDiscoverPos).toBeGreaterThan(-1);
     });

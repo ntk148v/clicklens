@@ -13,7 +13,7 @@ import {
 } from "@/lib/clickhouse";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
 import {
-  hasGlobalAccessViaShowGrants,
+  getGlobalGrantsViaShowGrants,
   probeUserDatabaseAccess,
   probeUserTableAccess,
 } from "@/lib/clickhouse/grants";
@@ -54,46 +54,9 @@ interface AuthErrorResponse {
 export async function checkPermission(
   permission: Permission,
 ): Promise<NextResponse<AuthErrorResponse> | null> {
-  const session = await getSession();
-
-  if (!session.isLoggedIn || !session.user) {
-    return NextResponse.json<AuthErrorResponse>(
-      { success: false, error: "Not authenticated" },
-      { status: 401 },
-    );
-  }
-
-  const config = await getSessionClickHouseConfig();
-  if (!config) {
-    return NextResponse.json<AuthErrorResponse>(
-      { success: false, error: "Not authenticated" },
-      { status: 401 },
-    );
-  }
-
-  const username = config.username;
-
+  let permissions: Set<Permission> | null;
   try {
-    const cached = await getCachedPermissions();
-    let permissions = cached.permissions;
-    const isCacheHit = cached.backend !== "fresh";
-
-    if (!isCacheHit) {
-      permissions = await computeAllPermissions(config, username);
-      await setCachedPermissions(permissions);
-    }
-
-    if (permissions.has(permission)) {
-      return null;
-    }
-
-    return NextResponse.json<AuthErrorResponse>(
-      {
-        success: false,
-        error: `Permission denied: ${permission} required`,
-      },
-      { status: 403 },
-    );
+    permissions = await getUserPermissions();
   } catch {
     console.error("Authorization check failed for session");
     return NextResponse.json<AuthErrorResponse>(
@@ -101,6 +64,46 @@ export async function checkPermission(
       { status: 500 },
     );
   }
+
+  if (!permissions) {
+    return NextResponse.json<AuthErrorResponse>(
+      { success: false, error: "Not authenticated" },
+      { status: 401 },
+    );
+  }
+
+  if (permissions.has(permission)) {
+    return null;
+  }
+
+  return NextResponse.json<AuthErrorResponse>(
+    {
+      success: false,
+      error: `Permission denied: ${permission} required`,
+    },
+    { status: 403 },
+  );
+}
+
+/**
+ * Get all permissions of the current user.
+ * Returns null if the user is not authenticated. Uses the permission cache.
+ */
+export async function getUserPermissions(): Promise<Set<Permission> | null> {
+  const session = await getSession();
+  if (!session.isLoggedIn || !session.user) return null;
+
+  const config = await getSessionClickHouseConfig();
+  if (!config) return null;
+
+  const cached = await getCachedPermissions();
+  if (cached.backend !== "fresh") {
+    return cached.permissions as Set<Permission>;
+  }
+
+  const permissions = await computeAllPermissions(config, config.username);
+  await setCachedPermissions(permissions);
+  return permissions;
 }
 
 /**
@@ -109,17 +112,20 @@ export async function checkPermission(
 async function computeAllPermissions(
   config: import("@/lib/clickhouse").ClickHouseConfig,
   username: string,
-): Promise<Set<string>> {
-  const permissions = new Set<string>();
+): Promise<Set<Permission>> {
+  const permissions = new Set<Permission>();
 
   const effectiveRoles = await getEffectiveRoles(username);
-  const hasGlobalAccess = await checkGlobalAccess(username);
+  const globalAccess = await getGlobalAccess(username, effectiveRoles);
+  // SELECT ON *.* gives data access only. Only ALL ON *.* gives admin access.
+  const hasGlobalDataAccess = globalAccess.select || globalAccess.all;
+  const hasGlobalAdminAccess = globalAccess.all;
   const client = createClient(config);
 
   const permissionChecks: Array<{ permission: Permission; check: () => Promise<boolean> }> = [
     { permission: "canManageUsers", check: async () => {
       if (effectiveRoles.has("clicklens_user_admin")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SHOW CREATE USER CURRENT_USER");
         return true;
@@ -127,7 +133,7 @@ async function computeAllPermissions(
     }},
     { permission: "canViewProcesses", check: async () => {
       if (effectiveRoles.has("clicklens_query_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SELECT 1 FROM system.processes LIMIT 1");
         return true;
@@ -136,7 +142,7 @@ async function computeAllPermissions(
     { permission: "canKillQueries", check: async () => {
       if (effectiveRoles.has("clicklens_user_admin")) return true;
       if (effectiveRoles.has("clicklens_query_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SHOW CREATE USER CURRENT_USER");
         return true;
@@ -144,7 +150,7 @@ async function computeAllPermissions(
     }},
     { permission: "canViewCluster", check: async () => {
       if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SELECT 1 FROM system.metrics LIMIT 1");
         return true;
@@ -152,28 +158,28 @@ async function computeAllPermissions(
     }},
     { permission: "canBrowseTables", check: async () => {
       if (effectiveRoles.has("clicklens_table_explorer")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalDataAccess) return true;
       return await probeUserTableAccess(config);
     }},
     { permission: "canExecuteQueries", check: async () => {
-      if (hasGlobalAccess) return true;
+      if (hasGlobalDataAccess) return true;
       if (await hasAccessibleDatabases(username)) return true;
       const probeResult = await probeUserDatabaseAccess(config);
       return probeResult.hasAccess;
     }},
     { permission: "canDiscover", check: async () => {
-      if (hasGlobalAccess) return true;
+      if (hasGlobalDataAccess) return true;
       if (await hasAccessibleDatabases(username)) return true;
       const probeResult = await probeUserDatabaseAccess(config);
       return probeResult.hasAccess;
     }},
     { permission: "canViewSettings", check: async () => {
       if (effectiveRoles.has("clicklens_settings_admin")) return true;
-      return hasGlobalAccess;
+      return hasGlobalAdminAccess;
     }},
     { permission: "canViewSystemLogs", check: async () => {
       if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SELECT 1 FROM system.text_log LIMIT 1");
         return true;
@@ -181,7 +187,7 @@ async function computeAllPermissions(
     }},
     { permission: "canViewServerLogs", check: async () => {
       if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SELECT 1 FROM system.text_log LIMIT 1");
         return true;
@@ -189,7 +195,7 @@ async function computeAllPermissions(
     }},
     { permission: "canViewCrashLogs", check: async () => {
       if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SELECT 1 FROM system.crash_log LIMIT 1");
         return true;
@@ -197,7 +203,7 @@ async function computeAllPermissions(
     }},
     { permission: "canViewSessionLogs", check: async () => {
       if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
+      if (hasGlobalAdminAccess) return true;
       try {
         await client.query("SELECT 1 FROM system.session_log LIMIT 1");
         return true;
@@ -281,58 +287,64 @@ async function getEffectiveRoles(
 }
 
 /**
- * Check if user has global access (*.*)
+ * Get the user's global (*.*) grants, direct or through any effective role.
+ * `select` is true for SELECT or ALL ON *.*, `all` is true only for ALL ON *.*.
  */
-async function checkGlobalAccess(username: string): Promise<boolean> {
+export async function getGlobalAccess(
+  username: string,
+  effectiveRoles?: Set<string>,
+): Promise<{ select: boolean; all: boolean }> {
+  const none = { select: false, all: false };
   if (!isLensUserConfigured()) {
-    return false;
+    return none;
   }
 
   const lensConfig = await getSessionLensConfig();
   if (!lensConfig) {
-    return false;
+    return none;
   }
 
   try {
     const client = createClient(lensConfig);
     const safeUser = escapeSqlString(username);
+    const roles = effectiveRoles ?? (await getEffectiveRoles(username));
 
-    // Get user's roles
-    const rolesResult = await client.query(`
-      SELECT granted_role_name as role
-      FROM system.role_grants
-      WHERE user_name = '${safeUser}'
-    `);
-    const rolesData = rolesResult.data as unknown as Array<{ role: string }>;
-
-    const userRoles = rolesData
-      .map((r) => `'${escapeSqlString(r.role)}'`)
+    const roleList = [...roles]
+      .map((role) => `'${escapeSqlString(role)}'`)
       .join(",");
 
-    const grantFilter = userRoles
-      ? `(user_name = '${safeUser}' OR role_name IN (${userRoles}))`
+    const grantFilter = roleList
+      ? `(user_name = '${safeUser}' OR role_name IN (${roleList}))`
       : `user_name = '${safeUser}'`;
 
-    // Check for global access
     const globalCheck = await client.query(`
-      SELECT count() as cnt FROM system.grants
+      SELECT countIf(access_type = 'ALL') as all_cnt, count() as select_cnt
+      FROM system.grants
       WHERE ${grantFilter}
       AND (database IS NULL OR database = '*')
       AND access_type IN ('SELECT', 'ALL')
     `);
 
     const globalData = globalCheck.data as unknown as Array<{
-      cnt: string | number;
+      all_cnt: string | number;
+      select_cnt: string | number;
     }>;
-    const cnt = globalData[0]?.cnt;
-    const viaSystemGrants = cnt !== 0 && cnt !== "0" && cnt !== undefined;
-    if (viaSystemGrants) return true;
+    const all = Number(globalData[0]?.all_cnt ?? 0) > 0;
+    const select = Number(globalData[0]?.select_cnt ?? 0) > 0;
+    if (all) return { select: true, all: true };
 
     // Fallback: SHOW GRANTS catches XML-configured users and GRANT ALL
     // that may not appear in system.grants
-    return await hasGlobalAccessViaShowGrants(lensConfig, username);
+    const viaShowGrants = await getGlobalGrantsViaShowGrants(
+      lensConfig,
+      username,
+    );
+    return {
+      select: select || viaShowGrants.select || viaShowGrants.all,
+      all: viaShowGrants.all,
+    };
   } catch {
-    return false;
+    return none;
   }
 }
 
@@ -384,118 +396,5 @@ async function hasAccessibleDatabases(username: string): Promise<boolean> {
     return cnt !== 0 && cnt !== "0" && cnt !== undefined;
   } catch {
     return false;
-  }
-}
-
-/**
- * Check a specific permission based on roles and probes
- */
-async function checkSpecificPermission(
-  client: ReturnType<typeof createClient>,
-  config: import("@/lib/clickhouse").ClickHouseConfig,
-  permission: Permission,
-  effectiveRoles: Set<string>,
-  hasGlobalAccess: boolean,
-  username: string,
-): Promise<boolean> {
-  switch (permission) {
-    case "canManageUsers":
-      // Check via probe or role
-      if (effectiveRoles.has("clicklens_user_admin")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SHOW CREATE USER CURRENT_USER");
-        return true;
-      } catch {
-        return false;
-      }
-
-    case "canViewProcesses":
-      if (effectiveRoles.has("clicklens_query_monitor")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SELECT 1 FROM system.processes LIMIT 1");
-        return true;
-      } catch {
-        return false;
-      }
-
-    case "canKillQueries":
-      // Same as canManageUsers or query monitor role
-      if (effectiveRoles.has("clicklens_user_admin")) return true;
-      if (effectiveRoles.has("clicklens_query_monitor")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SHOW CREATE USER CURRENT_USER");
-        return true;
-      } catch {
-        return false;
-      }
-
-    case "canViewCluster":
-      if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SELECT 1 FROM system.metrics LIMIT 1");
-        return true;
-      } catch {
-        return false;
-      }
-
-    case "canBrowseTables":
-      if (effectiveRoles.has("clicklens_table_explorer")) return true;
-      if (hasGlobalAccess) return true;
-      // Probe: check if user can access system.tables
-      return await probeUserTableAccess(config);
-
-    case "canExecuteQueries":
-    case "canDiscover":
-      // Anyone with database access can execute queries/discover
-      if (hasGlobalAccess) return true;
-      // Check via system.grants
-      if (await hasAccessibleDatabases(username)) return true;
-      // Probe: check if user can list databases with their own creds
-      {
-        const probeResult = await probeUserDatabaseAccess(config);
-        return probeResult.hasAccess;
-      }
-
-    case "canViewSettings":
-      if (effectiveRoles.has("clicklens_settings_admin")) return true;
-      return hasGlobalAccess;
-
-    case "canViewSystemLogs":
-    case "canViewServerLogs":
-      if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SELECT 1 FROM system.text_log LIMIT 1");
-        return true;
-      } catch {
-        return false;
-      }
-
-    case "canViewCrashLogs":
-      if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SELECT 1 FROM system.crash_log LIMIT 1");
-        return true;
-      } catch {
-        return false;
-      }
-
-    case "canViewSessionLogs":
-      if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
-      if (hasGlobalAccess) return true;
-      try {
-        await client.query("SELECT 1 FROM system.session_log LIMIT 1");
-        return true;
-      } catch {
-        return false;
-      }
-
-    default:
-      return false;
   }
 }

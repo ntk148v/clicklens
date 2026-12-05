@@ -12,7 +12,7 @@ import { metadataCache } from "@/lib/cache";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
 import {
-  hasGlobalAccessViaShowGrants,
+  getGlobalGrantsViaShowGrants,
   probeUserDatabaseAccess,
 } from "@/lib/clickhouse/grants";
 import {
@@ -139,10 +139,11 @@ export async function GET(
       // Fallback: SHOW GRANTS catches XML-configured users and GRANT ALL
       // that may not appear in system.grants
       if (!hasGlobalAccess) {
-        hasGlobalAccess = await hasGlobalAccessViaShowGrants(
+        const globalGrants = await getGlobalGrantsViaShowGrants(
           lensConfig,
           session.user.username,
         );
+        hasGlobalAccess = globalGrants.select || globalGrants.all;
       }
 
       // 2. Check for database level access (db.*) - ONLY if database is specified
