@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it, expect, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, it, expect, mock, spyOn } from "bun:test";
 import https from "https";
 import * as clickhouse from "@clickhouse/client";
 import { ClickHouseClientImpl } from "./client";
@@ -9,6 +9,10 @@ interface RecordedOptions {
 }
 
 const recordedOptions: RecordedOptions[] = [];
+const officialQuery = mock(async (_params: unknown) => ({
+  json: async () => ({ data: [], meta: [], rows: 0, statistics: {} }),
+  query_id: "q",
+}));
 
 const base = {
   host: "h",
@@ -22,9 +26,10 @@ const base = {
 
 describe("ClickHouseClientImpl", () => {
   beforeEach(() => {
+    officialQuery.mockClear();
     spyOn(clickhouse, "createClient").mockImplementation((options) => {
       recordedOptions.push(options);
-      return { close: async () => {} } as ReturnType<typeof clickhouse.createClient>;
+      return { close: async () => {}, query: officialQuery } as unknown as ReturnType<typeof clickhouse.createClient>;
     });
   });
 
@@ -57,5 +62,13 @@ describe("ClickHouseClientImpl", () => {
 
   it("close() closes the official client", async () => {
     await expect(new ClickHouseClientImpl(base).close()).resolves.toBeUndefined();
+  });
+
+  it("converts a millisecond timeout to max_execution_time seconds", async () => {
+    await new ClickHouseClientImpl(base).query("SELECT 1", { timeout: 30_000 });
+    const arg = officialQuery.mock.calls[0][0] as {
+      clickhouse_settings: { max_execution_time: number };
+    };
+    expect(arg.clickhouse_settings.max_execution_time).toBe(30);
   });
 });

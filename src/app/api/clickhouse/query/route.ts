@@ -103,6 +103,7 @@ export async function POST(request: NextRequest) {
       max_result_rows: MAX_ROWS + 1,
       result_overflow_mode: "break",
       date_time_output_format: "iso",
+      cancel_http_readonly_queries_on_client_close: 1,
     };
 
     if (reqBody.database) {
@@ -117,7 +118,14 @@ export async function POST(request: NextRequest) {
       ? `${QUERY_ID_PREFIX}${config.username}-${reqBody.query_id}`
       : undefined;
 
+    const queryAbort = new AbortController();
+    request.signal.addEventListener("abort", () => queryAbort.abort(), {
+      once: true,
+    });
+    let isClosed = false;
+
     const resultSet = await client.queryStream(querySql, {
+      abort_signal: queryAbort.signal,
       timeout,
       query_id: queryId,
       format: "JSONCompactEachRowWithNamesAndTypes",
@@ -134,7 +142,6 @@ export async function POST(request: NextRequest) {
     const customStream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        let isClosed = false;
 
         const push = (data: unknown): boolean => {
           if (isClosed) return false;
@@ -210,6 +217,7 @@ export async function POST(request: NextRequest) {
               } else {
                 if (rowsRead >= MAX_ROWS) {
                   limitReached = true;
+                  queryAbort.abort();
                   break;
                 }
 
@@ -277,11 +285,17 @@ export async function POST(request: NextRequest) {
           }
         } finally {
           isClosed = true;
-          controller.close();
+          try {
+            controller.close();
+          } catch {
+            // already closed by cancel
+          }
         }
       },
 
       cancel(reason) {
+        isClosed = true;
+        queryAbort.abort();
         console.log("Query stream cancelled by client:", reason);
       },
     });

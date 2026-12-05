@@ -150,4 +150,33 @@ describe("Query API Route (Streaming)", () => {
     expect(dataLines.length).toBe(1);
     expect(JSON.parse(dataLines[0]).data.length).toBe(1);
   });
+
+  it("passes an abort signal and the cancel setting to ClickHouse", async () => {
+    mockQueryStream.mockResolvedValue({
+      stream: () => mockStreamGenerator([{ id: 1 }]),
+    });
+    const res = await POST(createRequest({ sql: "SELECT 1" }));
+    await consumeStreamChunks(res);
+    const opts = mockQueryStream.mock.calls[0][1];
+    expect(opts.abort_signal).toBeInstanceOf(AbortSignal);
+    expect(
+      opts.clickhouse_settings.cancel_http_readonly_queries_on_client_close,
+    ).toBe(1);
+  });
+
+  it("aborts the ClickHouse request when the client cancels the stream", async () => {
+    mockQueryStream.mockImplementation(
+      async (_sql: string, opts: { abort_signal: AbortSignal }) => ({
+        stream: async function* () {
+          await new Promise<void>((resolve) => {
+            opts.abort_signal.addEventListener("abort", () => resolve());
+          });
+          yield* [];
+        },
+      }),
+    );
+    const res = await POST(createRequest({ sql: "SELECT 1" }));
+    await res.body!.getReader().cancel();
+    expect(mockQueryStream.mock.calls[0][1].abort_signal.aborted).toBe(true);
+  });
 });

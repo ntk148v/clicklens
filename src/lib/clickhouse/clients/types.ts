@@ -80,6 +80,7 @@ export interface ClickHouseClient {
       query_id?: string;
       format?: ClickHouseFormat;
       clickhouse_settings?: Record<string, unknown>;
+      abort_signal?: AbortSignal;
     },
   ): Promise<unknown>; // returning unknown to avoid deep type dependencies for now, or use complex type
 

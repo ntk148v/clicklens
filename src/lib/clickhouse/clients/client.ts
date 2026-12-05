@@ -66,7 +66,7 @@ export class ClickHouseClientImpl implements ClickHouseClient {
         ...(this.settings || {}),
         ...(options?.clickhouse_settings || {}),
         ...(options?.timeout
-          ? { max_execution_time: options.timeout }
+          ? { max_execution_time: Math.ceil(options.timeout / 1000) }
           : undefined),
       },
     });
@@ -142,6 +142,7 @@ export class ClickHouseClientImpl implements ClickHouseClient {
       query_id?: string;
       format?: ClickHouseFormat;
       clickhouse_settings?: ClickHouseSettings;
+      abort_signal?: AbortSignal;
     },
   ): Promise<unknown> {
     const settings: ClickHouseSettings = {
@@ -150,7 +151,7 @@ export class ClickHouseClientImpl implements ClickHouseClient {
     };
 
     if (options?.timeout) {
-      settings.max_execution_time = options.timeout;
+      settings.max_execution_time = Math.ceil(options.timeout / 1000);
     }
 
     return this.client.query({
@@ -158,6 +159,7 @@ export class ClickHouseClientImpl implements ClickHouseClient {
       format: options?.format ?? "JSON",
       query_id: options?.query_id,
       clickhouse_settings: settings,
+      abort_signal: options?.abort_signal,
     });
   }
 }
