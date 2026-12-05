@@ -130,7 +130,7 @@ export function validateFilter(filter: string): ValidationResult {
     return { valid: true };
   }
 
-  // One left-to-right scan: whichever quote opens first consumes its own
+  // One left-to-right scan (single, backtick and double quotes): whichever quote opens first consumes its own
   // body. Literal and identifier contents are data, not SQL, so they are
   // replaced with a placeholder before the pattern and keyword checks.
   // An unterminated quote is rejected - fail closed.
@@ -138,7 +138,7 @@ export function validateFilter(filter: string): ValidationResult {
   let i = 0;
   while (i < trimmedFilter.length) {
     const ch = trimmedFilter[i];
-    if (ch !== "'" && ch !== '`') {
+    if (ch !== "'" && ch !== '`' && ch !== '"') {
       masked += ch;
       i++;
       continue;
