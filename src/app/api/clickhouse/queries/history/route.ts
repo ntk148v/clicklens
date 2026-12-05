@@ -8,6 +8,7 @@ import { checkPermission, getSession, getSessionLensConfig } from "@/lib/auth";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
+import { parseIntParam } from "@/lib/validation";
 import { getQueryHistoryCountQuery, getQueryHistoryQuery } from "@/lib/clickhouse/queries/query-analysis";
 
 export interface QueryHistoryEntry {
@@ -83,8 +84,13 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(parseInt(searchParams.get("limit") || "100"), 1000);
-    const offset = parseInt(searchParams.get("offset") || "0");
+    const limit = parseIntParam(searchParams.get("limit"), 100, 1, 1000);
+    const offset = parseIntParam(
+      searchParams.get("offset"),
+      0,
+      0,
+      Number.MAX_SAFE_INTEGER,
+    );
     const user = searchParams.get("user");
     const minDuration = searchParams.get("minDuration");
     const status = searchParams.get("status"); // all, success, error

@@ -7,6 +7,8 @@
 import { NextResponse } from "next/server";
 import { ZodSchema } from "zod";
 
+export * from "./params";
+
 export interface ValidationError {
   code: number;
   message: string;

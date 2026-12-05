@@ -276,4 +276,24 @@ describe("Discover API Route", () => {
     );
     expect(res.status).toBe(200);
   });
+
+  // Helper for data-mode requests (defaults keep all queries resolving to
+  // empty results via the beforeEach mockQuery default).
+  const dataReq = (extra: string) =>
+    createRequest(
+      `http://localhost/api/clickhouse/discover?database=d&table=t${extra}`,
+    );
+
+  it("accepts orderBy without a direction", async () => {
+    expect((await GET(dataReq("&orderBy=ts"))).status).toBe(200);
+  });
+
+  it("sorts grouped results by count", async () => {
+    await GET(dataReq("&groupBy=level&orderBy=count:desc"));
+    expect(
+      mockQuery.mock.calls.some(([sql]) =>
+        /ORDER BY `count` DESC/.test(String(sql)),
+      ),
+    ).toBe(true);
+  });
 });
