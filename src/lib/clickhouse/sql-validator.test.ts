@@ -233,6 +233,43 @@ describe('validateFilter', () => {
     const result = validateFilter('column = value; DROP TABLE');
     expect(result.valid).toBe(false);
   });
+
+  describe('string literals and quoted identifiers', () => {
+    const accepted = [
+      "x LIKE '%ab%'",
+      "x LIKE '%25%'",
+      "msg = 'a--b'",
+      "name = 'file'",
+      "name = 'DROP TABLE t'",
+      "name = 'it''s'",
+      "name = 'it\\'s -- ok'",
+      '`a.b` = 1',
+      'a IN (1,2)',
+      'NOT b',
+    ];
+    for (const f of accepted) {
+      it(`accepts ${f}`, () => {
+        expect(validateFilter(f).valid).toBe(true);
+      });
+    }
+
+    const rejected = [
+      'a=1 -- x',
+      'a=1 /* x */',
+      'a=1; DROP TABLE t',
+      "a='x'; DROP TABLE t",
+      "a='x' -- y",
+      "a='x' AND DROP",
+      'a=1 AND INSERT',
+      'a=1 AND SYSTEM',
+      "a='it\\' -- x",
+    ];
+    for (const f of rejected) {
+      it(`rejects ${f}`, () => {
+        expect(validateFilter(f).valid).toBe(false);
+      });
+    }
+  });
 });
 
 describe('sanitizeColumnName', () => {

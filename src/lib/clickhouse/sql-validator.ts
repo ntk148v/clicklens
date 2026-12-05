@@ -130,11 +130,15 @@ export function validateFilter(filter: string): ValidationResult {
     return { valid: true };
   }
 
-  // Use the same validation as SQL. Filter operators (AND, OR, NOT, IN,
-  // LIKE, BETWEEN, IS NULL) are not in DANGEROUS_KEYWORDS, so they pass
-  // validateSQL unchanged. Anything validateSQL rejects (comments,
-  // semicolons, dangerous keywords) is rejected here too - fail closed.
-  return validateSQL(trimmedFilter);
+  // Single-quoted literals (with '' and backslash escapes) and backticked
+  // identifiers hold data or names, not SQL. Replace their contents with a
+  // neutral placeholder so the pattern and keyword checks only see SQL
+  // syntax. Everything else is validated as in validateSQL - fail closed.
+  const masked = trimmedFilter
+    .replace(/'(?:[^'\\]|\\[\s\S]|'')*'/g, "'x'")
+    .replace(/`(?:[^`\\]|\\[\s\S])*`/g, '_id');
+
+  return validateSQL(masked);
 }
 
 export function sanitizeColumnName(column: string): string {
