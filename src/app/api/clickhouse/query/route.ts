@@ -3,6 +3,7 @@ import { getSessionClickHouseConfig, checkPermission } from "@/lib/auth";
 import { createClient } from "@/lib/clickhouse";
 import { formatQueryError } from "@/lib/errors";
 import { validateSqlStatement } from "@/lib/sql/validator";
+import { wrapWithPagination } from "@/lib/sql/pagination";
 import { checkRateLimit } from "@/lib/cache/rate-limit";
 import { getClientIdentifier } from "@/lib/auth/rate-limit";
 import { requireCsrf } from "@/lib/auth/csrf";
@@ -89,14 +90,7 @@ export async function POST(request: NextRequest) {
     if (typeof reqBody.page === "number") {
       const pageSize = reqBody.pageSize ?? 1000;
       const offset = reqBody.page * pageSize;
-      const cleanSql = querySql.trim().replace(/;$/, "");
-
-      const isPaginatedQuery =
-        /^(?:\/\*[\s\S]*?\*\/|--.*?\n|\s)*(?:WITH|SELECT)\b/i.test(cleanSql);
-
-      if (isPaginatedQuery) {
-        querySql = `SELECT * FROM (${cleanSql}) LIMIT ${pageSize} OFFSET ${offset}`;
-      }
+      querySql = wrapWithPagination(querySql, pageSize, offset) ?? querySql;
     }
 
     const clickhouseSettings: Record<string, unknown> = {
