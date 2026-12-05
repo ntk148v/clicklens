@@ -1,7 +1,23 @@
 import { beforeEach, afterEach, describe, expect, it, mock } from "bun:test";
 
-import { getClusterName, resetClusterCache } from "./cluster";
 import type { ClickHouseClient, ClickHouseQueryResult } from "./clients/types";
+
+const LENS_HOST = "cluster-test-lens-host";
+const lensQuery = mock();
+
+// Copy the exports: Bun patches the module namespace in place when mocked.
+const realClient = { ...(await import("@/lib/clickhouse/client")) };
+let lensActive = false;
+
+mock.module("@/lib/clickhouse/client", () => ({
+  ...realClient,
+  createClient: (config: Parameters<typeof realClient.createClient>[0]) =>
+    lensActive && config.host === LENS_HOST
+      ? ({ query: lensQuery } as unknown as ClickHouseClient)
+      : realClient.createClient(config),
+}));
+
+const { getClusterName, resetClusterCache } = await import("./cluster");
 
 function queryResult<T>(data: T[]): ClickHouseQueryResult<T> {
   return {
@@ -30,14 +46,33 @@ function createClient(
   };
 }
 
+const ENV_KEYS = [
+  "CLICKHOUSE_HOST",
+  "LENS_USER",
+  "CLICKHOUSE_CLUSTER",
+  "CLICKHOUSE_CLUSTERS",
+] as const;
+const savedEnv: Record<string, string | undefined> = {};
+
 describe("getClusterName", () => {
   beforeEach(() => {
+    for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
     delete process.env.CLICKHOUSE_CLUSTER;
+    delete process.env.CLICKHOUSE_CLUSTERS;
+    delete process.env.CLICKHOUSE_HOST;
+    delete process.env.LENS_USER;
+    lensActive = true;
+    lensQuery.mockReset();
     resetClusterCache();
   });
 
   afterEach(() => {
-    delete process.env.CLICKHOUSE_CLUSTERS;
+    for (const k of ENV_KEYS) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+    lensActive = false;
+    resetClusterCache();
   });
 
   it("filters out replicated database auto-clusters", async () => {
@@ -108,15 +143,57 @@ describe("getClusterName", () => {
     expect(await getClusterName(beta, "beta")).toBe("beta_ch");
   });
 
-  it("CLICKHOUSE_CLUSTER only overrides legacy (no-ID) calls", async () => {
+  it("CLICKHOUSE_CLUSTER does not override unregistered cluster IDs", async () => {
     process.env.CLICKHOUSE_CLUSTER = "shared_override";
     const alpha = createClient(() => queryResult([{ cluster: "ignored" }]));
-    const beta = createClient(() => queryResult([{ cluster: "also_ignored" }]));
+    const beta = createClient(() => queryResult([{ cluster: "beta_ch" }]));
 
     // Legacy call without clusterId uses the global override
     expect(await getClusterName(alpha)).toBe("shared_override");
-    // ID-scoped calls ignore the global override
-    expect(await getClusterName(beta, "beta")).not.toBe("shared_override");
+    // Unregistered ID: no lens config, so the passed client detects
+    expect(await getClusterName(beta, "beta")).toBe("beta_ch");
+  });
+
+  it("uses CLICKHOUSE_CLUSTER for the legacy default cluster", async () => {
+    process.env.CLICKHOUSE_HOST = "h";
+    process.env.LENS_USER = "u";
+    process.env.CLICKHOUSE_CLUSTER = "prod";
+    const client = createClient(() => queryResult([{ cluster: "other" }]));
+
+    expect(await getClusterName(client, "default")).toBe("prod");
+    expect(client.query).not.toHaveBeenCalled();
+  });
+
+  describe("with a registered cluster", () => {
+    beforeEach(() => {
+      process.env.CLICKHOUSE_CLUSTERS = JSON.stringify([
+        { id: "c1", label: "C1", host: LENS_HOST, lensUser: "u", lensPassword: "p" },
+      ]);
+    });
+
+    it("does not cache a failed detection", async () => {
+      const userClient = createClient(() => queryResult([]));
+      lensQuery
+        .mockRejectedValueOnce(new Error("denied"))
+        .mockResolvedValueOnce(queryResult([{ cluster: "c1" }]));
+      expect(await getClusterName(userClient, "c1")).toBeUndefined();
+      expect(await getClusterName(userClient, "c1")).toBe("c1");
+    });
+
+    it("detects with the lens client, not the caller client", async () => {
+      const userClient = createClient(() => queryResult([{ cluster: "x" }]));
+      lensQuery.mockResolvedValue(queryResult([{ cluster: "c1" }]));
+      expect(await getClusterName(userClient, "c1")).toBe("c1");
+      expect(userClient.query).not.toHaveBeenCalled();
+    });
+
+    it("caches an empty successful detection", async () => {
+      const userClient = createClient(() => queryResult([]));
+      lensQuery.mockResolvedValue(queryResult([]));
+      expect(await getClusterName(userClient, "c1")).toBeUndefined();
+      expect(await getClusterName(userClient, "c1")).toBeUndefined();
+      expect(lensQuery).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("uses per-registry clickhouseCluster override when defined", async () => {
