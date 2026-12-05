@@ -3,14 +3,19 @@
  * POST /api/auth/logout
  */
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getIronSession } from "iron-session";
+import { requireCsrf, clearCsrfToken } from "@/lib/auth/csrf";
 import { sessionOptions, type SessionData } from "@/lib/auth/session";
-
 import { destroySession } from "@/lib/auth/storage";
 
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  // 1. CSRF validation (double-submit cookie pattern)
+  const csrfError = await requireCsrf(request);
+  if (csrfError) return csrfError;
+
+  // 2. Destroy the server-side session and the iron-session cookie
   const cookieStore = await cookies();
   const session = await getIronSession<SessionData>(
     cookieStore,
@@ -23,12 +28,8 @@ export async function POST(): Promise<NextResponse> {
 
   session.destroy();
 
-  // Create a response that clears the cookie
-  // Note: session.destroy() in iron-session handles the cookie logic if we save?
-  // Actually, session.destroy() removes the session data.
-  // We should also return a response.
+  // 3. Clear the CSRF cookie
+  await clearCsrfToken();
 
-  // Iron-session v8: session.destroy() wipes the object.
-  // We need to return the response.
   return NextResponse.json({ success: true });
 }

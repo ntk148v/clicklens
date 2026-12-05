@@ -172,7 +172,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback(async () => {
     try {
-      await fetchApi("/api/auth/logout", { method: "POST" });
+      await fetchApi("/api/auth/logout", {
+        method: "POST",
+        headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
+      });
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      // Always reset local state and redirect, even when the server
+      // rejects the logout (e.g. 403 on an expired CSRF token).
       setUser(null);
       setPermissions(null);
       setCsrfToken(null);
@@ -182,10 +190,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       useTabsStore.getState().reset();
 
       router.push("/login");
-    } catch (error) {
-      console.error("Logout failed:", error);
     }
-  }, [router]);
+  }, [csrfToken, router]);
 
   return (
     <AuthContext.Provider

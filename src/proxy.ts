@@ -21,12 +21,17 @@ const PUBLIC_ROUTES = new Set([
 export const config = {
   matcher: [
     {
+      // Pages: keep skipping the auth guard on prefetch requests.
       source:
-        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+        "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
       ],
+    },
+    {
+      // API routes: always run the guard, including prefetch requests.
+      source: "/api/:path*",
     },
   ],
 };
