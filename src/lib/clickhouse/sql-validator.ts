@@ -130,13 +130,42 @@ export function validateFilter(filter: string): ValidationResult {
     return { valid: true };
   }
 
-  // Single-quoted literals (with '' and backslash escapes) and backticked
-  // identifiers hold data or names, not SQL. Replace their contents with a
-  // neutral placeholder so the pattern and keyword checks only see SQL
-  // syntax. Everything else is validated as in validateSQL - fail closed.
-  const masked = trimmedFilter
-    .replace(/'(?:[^'\\]|\\[\s\S]|'')*'/g, "'x'")
-    .replace(/`(?:[^`\\]|\\[\s\S])*`/g, '_id');
+  // One left-to-right scan: whichever quote opens first consumes its own
+  // body. Literal and identifier contents are data, not SQL, so they are
+  // replaced with a placeholder before the pattern and keyword checks.
+  // An unterminated quote is rejected - fail closed.
+  let masked = '';
+  let i = 0;
+  while (i < trimmedFilter.length) {
+    const ch = trimmedFilter[i];
+    if (ch !== "'" && ch !== '`') {
+      masked += ch;
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    let closed = false;
+    while (j < trimmedFilter.length) {
+      const c = trimmedFilter[j];
+      if (c === '\\') {
+        j += 2;
+      } else if (c === ch) {
+        if (trimmedFilter[j + 1] === ch) {
+          j += 2;
+        } else {
+          closed = true;
+          break;
+        }
+      } else {
+        j++;
+      }
+    }
+    if (!closed) {
+      return { valid: false, error: 'Unterminated quote' };
+    }
+    masked += ch === "'" ? "'x'" : '_id';
+    i = j + 1;
+  }
 
   return validateSQL(masked);
 }

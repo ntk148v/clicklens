@@ -244,6 +244,7 @@ describe('validateFilter', () => {
       "name = 'it''s'",
       "name = 'it\\'s -- ok'",
       '`a.b` = 1',
+      "`a'` = 1",
       'a IN (1,2)',
       'NOT b',
     ];
@@ -263,6 +264,10 @@ describe('validateFilter', () => {
       'a=1 AND INSERT',
       'a=1 AND SYSTEM',
       "a='it\\' -- x",
+      "`a'` OR 1=1 ; DROP TABLE t -- `b'",
+      "`a'` = 1 ; DROP TABLE t ; SELECT '`",
+      "a = 'x",
+      '`abc',
     ];
     for (const f of rejected) {
       it(`rejects ${f}`, () => {
