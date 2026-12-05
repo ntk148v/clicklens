@@ -43,7 +43,7 @@ export function createMockClickHouseClient(
     },
     ping: async () => true,
     version: async () => "1.0.0",
-    killQuery: async (_queryId: string) => {},
+    killQuery: async (_queryId: string): Promise<number> => 0,
     queryStream: async (_sql: string) => ({
       readable: {
         getReader() {

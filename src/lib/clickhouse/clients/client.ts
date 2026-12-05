@@ -117,11 +117,12 @@ export class ClickHouseClientImpl implements ClickHouseClient {
     return result.data[0].version;
   }
 
-  async killQuery(queryId: string): Promise<void> {
+  async killQuery(queryId: string): Promise<number> {
     const escapedQueryId = escapeSqlString(queryId);
-    await this.client.command({
-      query: `KILL QUERY WHERE query_id = '${escapedQueryId}' SYNC`,
-    });
+    const result = await this.query<{ query_id?: string }>(
+      `KILL QUERY WHERE query_id = '${escapedQueryId}' SYNC`,
+    );
+    return result.data.length;
   }
 
   async explain(sql: string): Promise<string[]> {

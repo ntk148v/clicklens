@@ -21,7 +21,7 @@ describe('queryWithTimeout', () => {
       command: async () => {},
       ping: async () => true,
       version: async () => '1.0.0',
-      killQuery: async () => {},
+      killQuery: async (): Promise<number> => 0,
       queryStream: async () => ({}),
       explain: async () => [],
     };

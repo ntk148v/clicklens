@@ -24,7 +24,7 @@ function createClient(
     command: mock(async () => {}),
     ping: mock(async () => true),
     version: mock(async () => "26.2.4.23"),
-    killQuery: mock(async () => {}),
+    killQuery: mock(async (): Promise<number> => 0),
     queryStream: mock(async () => ({})),
     explain: mock(async () => []),
   };

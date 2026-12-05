@@ -65,9 +65,14 @@ export async function POST(
     }
 
     const client = createClient(config);
-    // Prefix query_id to match the format used in the query execution endpoint
-    const prefixedQueryId = `clicklens-${config.username}-${body.queryId}`;
-    await client.killQuery(prefixedQueryId);
+    const matched = await client.killQuery(body.queryId);
+
+    if (matched === 0) {
+      return NextResponse.json(
+        { success: false, error: "Query not found or already finished" },
+        { status: 404 },
+      );
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {
