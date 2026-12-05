@@ -20,6 +20,8 @@ export interface ExactCountOptions {
   database: string;
   /** Table name */
   table: string;
+  /** ClickHouse user the count runs as (results are cached per user) */
+  username: string;
   /** Optional WHERE conditions */
   whereConditions?: string[];
   /** Use clustered table source (for distributed tables) */
@@ -73,13 +75,14 @@ export function configureExactCountCache(options: LRUCacheOptions): void {
  * Generate cache key for count query
  */
 export function generateCacheKey(options: ExactCountOptions): string {
-  const { database, table, whereConditions = [], clusterName, isDistributed } = options;
+  const { database, table, username, whereConditions = [], clusterName, isDistributed } = options;
   const parts = [
+    username,
     database,
     table,
     isDistributed ? "distributed" : "local",
     clusterName || "none",
-    whereConditions.sort().join("|"),
+    [...whereConditions].sort().join("|"),
   ];
   return parts.join(":");
 }

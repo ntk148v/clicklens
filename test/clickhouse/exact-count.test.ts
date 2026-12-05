@@ -27,11 +27,13 @@ describe("exact-count", () => {
     test("generates consistent cache key for same options", () => {
       const options1: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         whereConditions: ["level = 'error'"],
       };
       const options2: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         whereConditions: ["level = 'error'"],
       };
@@ -53,11 +55,13 @@ describe("exact-count", () => {
     test("generates different key for different where conditions", () => {
       const options1: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         whereConditions: ["level = 'error'"],
       };
       const options2: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         whereConditions: ["level = 'info'"],
       };
@@ -67,11 +71,13 @@ describe("exact-count", () => {
     test("generates different key for distributed vs local", () => {
       const options1: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         isDistributed: true,
       };
       const options2: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         isDistributed: false,
       };
@@ -81,11 +87,13 @@ describe("exact-count", () => {
     test("generates different key for different cluster names", () => {
       const options1: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         clusterName: "cluster1",
       };
       const options2: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         clusterName: "cluster2",
       };
@@ -102,6 +110,7 @@ describe("exact-count", () => {
     test("builds clustered table source", () => {
       const options: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         clusterName: "mycluster",
         isDistributed: false,
@@ -114,6 +123,7 @@ describe("exact-count", () => {
     test("does not use clusterAllReplicas for distributed tables", () => {
       const options: ExactCountOptions = {
         database: "mydb",
+        username: "alice",
         table: "logs",
         clusterName: "mycluster",
         isDistributed: true,
@@ -130,6 +140,7 @@ describe("exact-count", () => {
 
       const result = await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
 
@@ -144,6 +155,7 @@ describe("exact-count", () => {
 
       const result = await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
 
@@ -155,11 +167,13 @@ describe("exact-count", () => {
 
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
 
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
 
@@ -171,10 +185,12 @@ describe("exact-count", () => {
 
       const result1 = await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
       const result2 = await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
 
@@ -183,19 +199,40 @@ describe("exact-count", () => {
       expect(result2.count).toBe(100);
     });
 
+    test("does not share cached counts between users", async () => {
+      mockClient.query.mockResolvedValue({ data: [{ cnt: 100 }] });
+      const client = mockClient as unknown as { query: (sql: string) => Promise<unknown> };
+      const base = { database: "mydb", table: "logs" };
+
+      await executeExactCount(client, { ...base, username: "alice" } as ExactCountOptions);
+      const bob = await executeExactCount(client, { ...base, username: "bob" } as ExactCountOptions);
+
+      expect(bob.cached).toBe(false);
+      expect(mockClient.query).toHaveBeenCalledTimes(2);
+    });
+
+    test("generateCacheKey does not mutate whereConditions", () => {
+      const whereConditions = ["b = 1", "a = 1"];
+      generateCacheKey({ database: "d", table: "t", username: "u", whereConditions });
+      expect(whereConditions).toEqual(["b = 1", "a = 1"]);
+    });
+
     test("bypasses cache when useCache is false", async () => {
       mockClient.query.mockResolvedValue({ data: [{ cnt: 100 }] });
 
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       }, false);
 
@@ -207,6 +244,7 @@ describe("exact-count", () => {
 
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
         whereConditions: ["level = 'error'"],
       });
@@ -223,6 +261,7 @@ describe("exact-count", () => {
 
       const result = await executeApproximateCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
 
@@ -259,6 +298,7 @@ describe("exact-count", () => {
 
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
       expect(getExactCountCacheSize()).toBe(1);
@@ -272,14 +312,17 @@ describe("exact-count", () => {
 
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "logs",
       });
       await executeExactCount(mockClient as unknown as { query: (sql: string) => Promise<unknown> }, {
         database: "mydb",
+        username: "alice",
         table: "events",
       });
 

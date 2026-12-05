@@ -180,6 +180,7 @@ export async function GET(request: Request) {
     // Start Stream
     const iterator = fetchChunks({
       client,
+      username: config.username,
       tableSource,
       whereConditions,
       timeColumn,

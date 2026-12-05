@@ -440,6 +440,7 @@ export async function GET(request: Request) {
         countPromise = executeExactCount(client, {
           database,
           table,
+          username: config.username,
           whereConditions: baseWhere,
           clusterName,
           isDistributed,
@@ -542,6 +543,7 @@ export async function GET(request: Request) {
       orderByClause,
       safeTimeCol: quotedTimeSortCol,
       useExactCount,
+      username: config.username,
     });
 
     const stream = new ReadableStream({
