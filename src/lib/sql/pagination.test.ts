@@ -20,6 +20,7 @@ describe("wrapWithPagination", () => {
 
   test("returns null when the statement ends with FORMAT", () => {
     expect(wrapWithPagination("SELECT 1 FORMAT JSON", 100, 0)).toBeNull();
+    expect(wrapWithPagination("SELECT 1 FORMAT `JSON`", 100, 0)).toBeNull();
   });
 
   test("returns null when SETTINGS appears after the last closing paren", () => {
@@ -44,8 +45,18 @@ describe("wrapWithPagination", () => {
     expect(wrapWithPagination("SELECT a FROM (SELECT 1) SETTINGS max_threads=1", 100, 0)).toBeNull();
   });
 
-  test("returns null when a semicolon appears inside a string literal", () => {
-    expect(wrapWithPagination("SELECT 1 FROM t WHERE a = 'b;c'", 100, 0)).toBeNull();
+  test("ignores semicolons and keywords in strings and comments", () => {
+    expect(wrapWithPagination("SELECT 'a;b' FROM system.tables", 100, 100)).toContain("OFFSET 100");
+    expect(wrapWithPagination("SELECT name FROM system.tables -- FORMAT JSON", 100, 0)).not.toBeNull();
+    expect(wrapWithPagination("SELECT 'SETTINGS max_threads=1'", 100, 0)).not.toBeNull();
+  });
+
+  test("detects top-level SETTINGS before parentheses in values and comments", () => {
+    expect(wrapWithPagination("SELECT 1 SETTINGS log_comment = 'test)'", 100, 0)).toBeNull();
+    expect(wrapWithPagination("SELECT 1 SETTINGS max_threads=1 -- )", 100, 0)).toBeNull();
+    expect(wrapWithPagination("SELECT 1 SETTINGS `max_threads`=1", 100, 0)).toBeNull();
+    expect(wrapWithPagination('SELECT 1 SETTINGS "max_threads"=1', 100, 0)).toBeNull();
+    expect(wrapWithPagination("SELECT * FROM (SELECT 1 SETTINGS max_threads=1)", 100, 0)).not.toBeNull();
   });
 
   test("returns null for non-SELECT statements", () => {

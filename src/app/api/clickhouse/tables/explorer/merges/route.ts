@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { formatQueryError } from "@/lib/errors";
 import { checkPermission, getSession, getSessionLensConfig } from "@/lib/auth";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
@@ -105,15 +106,13 @@ export async function GET(
 
     const lensConfig = await getSessionLensConfig();
     if (!lensConfig) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 500,
-          message: "Lens config not available",
-          type: "CONFIG_ERROR",
-          userMessage: "Server not properly configured",
+      return NextResponse.json(
+        {
+          success: false,
+          error: formatQueryError("Lens config not available", 500),
         },
-      });
+        { status: 500 },
+      );
     }
 
     const client = createClient(lensConfig);
@@ -161,26 +160,16 @@ export async function GET(
   } catch (error) {
     console.error("Table merges error:", error);
 
-    if (isClickHouseError(error)) {
-      return NextResponse.json({
+    return NextResponse.json(
+      {
         success: false,
-        error: {
-          code: error.code,
-          message: error.message,
-          type: error.type,
-          userMessage: error.userMessage || error.message,
-        },
-      });
-    }
-
-    return NextResponse.json({
-      success: false,
-      error: {
-        code: 500,
-        message: error instanceof Error ? error.message : "Unknown error",
-        type: "INTERNAL_ERROR",
-        userMessage: "Failed to fetch merges",
+        error: formatQueryError(
+          error instanceof Error ? error : String(error),
+          isClickHouseError(error) ? error.code : undefined,
+          true,
+        ),
       },
-    });
+      { status: 500 },
+    );
   }
 }
