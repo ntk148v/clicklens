@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth";
 import { createClient, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { getTableEngine } from "@/lib/clickhouse/schema";
+import { validateFilter } from "@/lib/clickhouse/sql-validator";
 import { quoteIdentifier, escapeSqlString } from "@/lib/clickhouse/utils";
 import { getFieldValuesQuery } from "@/lib/clickhouse/queries/discover";
 
@@ -75,11 +76,13 @@ export async function GET(request: Request) {
     }
 
     if (filter?.trim()) {
-      const DANGEROUS_KEYWORDS =
-        /\b(DROP|DELETE|ALTER|GRANT|REVOKE|TRUNCATE|INSERT|UPDATE|CREATE|ATTACH|DETACH|RENAME|KILL|SYSTEM)\b/i;
-      if (DANGEROUS_KEYWORDS.test(filter)) {
+      const { valid, error } = validateFilter(filter);
+      if (!valid) {
         return NextResponse.json(
-          { success: false, error: "Invalid filter" },
+          {
+            success: false,
+            error: `Invalid filter: ${error}`,
+          },
           { status: 400 },
         );
       }

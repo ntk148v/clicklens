@@ -219,4 +219,46 @@ describe("Discover API Route", () => {
     );
     expect(histCalls.length).toBe(2);
   });
+
+  it("rejects an invalid filter in histogram mode", async () => {
+    const res = await GET(
+      createRequest(
+        "http://localhost/api/clickhouse/discover?database=d&table=t&mode=histogram&timeColumn=ts&filter=1%3B%20DROP%20TABLE%20t",
+      ),
+    );
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.error).toContain("Invalid filter");
+    expect(
+      mockQuery.mock.calls.every(([sql]) => !String(sql).includes("DROP")),
+    ).toBe(true);
+  });
+
+  it("rejects an invalid filter in data mode", async () => {
+    const res = await GET(
+      createRequest(
+        "http://localhost/api/clickhouse/discover?database=d&table=t&filter=1%3B%20DROP%20TABLE%20t",
+      ),
+    );
+    expect(res.status).toBe(400);
+    expect(
+      mockQuery.mock.calls.every(([sql]) => !String(sql).includes("DROP")),
+    ).toBe(true);
+  });
+
+  it("accepts a valid filter in histogram mode", async () => {
+    mockQuery.mockResolvedValueOnce({ data: [{ engine: "MergeTree" }] });
+    mockQuery.mockResolvedValueOnce({
+      data: [{ type: "DateTime" }],
+    });
+    mockQuery.mockResolvedValueOnce({ data: [] });
+
+    const res = await GET(
+      createRequest(
+        "http://localhost/api/clickhouse/discover?database=d&table=t&mode=histogram&timeColumn=ts&filter=level%20%3D%20%27error%27",
+      ),
+    );
+    expect(res.status).toBe(200);
+  });
 });

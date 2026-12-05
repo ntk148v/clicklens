@@ -130,33 +130,11 @@ export function validateFilter(filter: string): ValidationResult {
     return { valid: true };
   }
 
-  // Use the same validation as SQL but be more permissive for filters
-  const result = validateSQL(trimmedFilter);
-
-  // Allow certain keywords that are safe in WHERE clauses
-  const allowedInFilter = ['AND', 'OR', 'NOT', 'IN', 'LIKE', 'BETWEEN', 'IS', 'NULL'];
-  if (!result.valid && result.error) {
-    const errorUpper = result.error.toUpperCase();
-    for (const allowed of allowedInFilter) {
-      if (errorUpper.includes(allowed)) {
-        // If the error is about an allowed keyword, it might be a false positive
-        // Do additional checks
-        const dangerousKeywords = DANGEROUS_KEYWORDS.filter(
-          (k) => !allowedInFilter.includes(k)
-        );
-        const hasDangerousKeyword = dangerousKeywords.some((keyword) => {
-          const regex = new RegExp(`\\b${keyword}\\b`, 'i');
-          return regex.test(trimmedFilter);
-        });
-
-        if (!hasDangerousKeyword) {
-          return { valid: true };
-        }
-      }
-    }
-  }
-
-  return result;
+  // Use the same validation as SQL. Filter operators (AND, OR, NOT, IN,
+  // LIKE, BETWEEN, IS NULL) are not in DANGEROUS_KEYWORDS, so they pass
+  // validateSQL unchanged. Anything validateSQL rejects (comments,
+  // semicolons, dangerous keywords) is rejected here too - fail closed.
+  return validateSQL(trimmedFilter);
 }
 
 export function sanitizeColumnName(column: string): string {

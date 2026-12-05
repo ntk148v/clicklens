@@ -124,6 +124,23 @@ export async function GET(request: Request) {
     const offset = parseInt(searchParams.get("offset") || "0", 10) || 0;
     const mode = searchParams.get("mode") || "data";
     const filter = searchParams.get("filter") || "";
+
+    // Validate the filter once, before the mode branch, so every mode
+    // (data, histogram, ...) gets the same protection against injection.
+    if (filter && filter.trim()) {
+      // Use comprehensive SQL validation to prevent injection attacks
+      const validationResult = validateFilter(filter);
+      if (!validationResult.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Invalid filter: ${validationResult.error}`,
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     const minTime = searchParams.get("minTime");
     const maxTime = searchParams.get("maxTime");
     const columnsParam = searchParams.get("columns");
@@ -298,17 +315,6 @@ export async function GET(request: Request) {
     const baseWhere: string[] = [];
 
     if (filter && filter.trim()) {
-      // Use comprehensive SQL validation to prevent injection attacks
-      const validationResult = validateFilter(filter);
-      if (!validationResult.valid) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Invalid filter: ${validationResult.error}`,
-          },
-          { status: 400 },
-        );
-      }
       baseWhere.push(`(${filter})`);
     }
 
