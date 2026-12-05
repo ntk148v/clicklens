@@ -193,7 +193,7 @@ export async function GET(
 
     // Cache check: key includes timeRange and cluster scope for overview data
     const cacheScope = config.clusterId ?? "legacy";
-    const cacheKey = `overview:${timeRange}:${cacheScope}`;
+    const cacheKey = `overview:${timeRange}:${cacheScope}:${config.username}`;
     const cached = await monitoringCache.get(cacheKey);
     if (cached) {
       const resp = NextResponse.json({
@@ -202,7 +202,7 @@ export async function GET(
       } as MonitoringApiResponse<DashboardOverview>);
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=10, stale-while-revalidate=30",
+        "private, no-store",
       );
       return resp;
     }
@@ -366,7 +366,7 @@ export async function GET(
     });
     resp.headers.set(
       "Cache-Control",
-      "public, s-maxage=10, stale-while-revalidate=30",
+      "private, no-store",
     );
     return resp;
   } catch (error) {

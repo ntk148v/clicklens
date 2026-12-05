@@ -85,7 +85,7 @@ export async function GET(): Promise<NextResponse<DatabasesResponse>> {
       const resp = NextResponse.json({ success: true, data: cachedData });
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=30, stale-while-revalidate=60",
+        "private, no-store",
       );
       return resp;
     }
@@ -167,7 +167,7 @@ export async function GET(): Promise<NextResponse<DatabasesResponse>> {
       });
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=30, stale-while-revalidate=60",
+        "private, no-store",
       );
       return resp;
     } catch (error) {

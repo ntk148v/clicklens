@@ -319,6 +319,7 @@ export class QueryCache {
    * Generate cache key for discover query
    */
   generateDiscoverKey(params: {
+    username: string;
     database: string;
     table: string;
     filter?: string;
@@ -332,6 +333,7 @@ export class QueryCache {
     clusterId?: string;
   }): string {
     const queryParams: QueryParams = {
+      username: params.username,
       database: params.database,
       table: params.table,
       filter: params.filter,

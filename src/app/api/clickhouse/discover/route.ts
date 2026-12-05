@@ -228,6 +228,7 @@ export async function GET(request: Request) {
       // Check cache for histogram query
       if (cacheEnabled) {
         const cacheKey = queryCache.generateDiscoverKey({
+          username: config.username,
           database,
           table,
           filter,
@@ -253,6 +254,7 @@ export async function GET(request: Request) {
       // Store histogram result in cache
       if (cacheEnabled) {
         const cacheKey = queryCache.generateDiscoverKey({
+          username: config.username,
           database,
           table,
           filter,

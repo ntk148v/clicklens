@@ -205,4 +205,18 @@ describe("Discover API Route", () => {
     expect(dataQueryArg).toContain("hasToken");
     expect(dataQueryArg).toContain("error");
   });
+
+  it("does not serve one user's histogram to another user", async () => {
+    const url =
+      "http://localhost/api/clickhouse/discover?mode=histogram&database=iso_db&table=iso_tbl&timeColumn=event_time&minTime=2024-01-01T00:00:00Z&maxTime=2024-01-01T01:00:00Z";
+    mockGetUserConfig.mockReturnValue({ host: "localhost", username: "alice" });
+    await GET(createRequest(url));
+    mockGetUserConfig.mockReturnValue({ host: "localhost", username: "bob" });
+    await GET(createRequest(url));
+
+    const histCalls = mockQuery.mock.calls.filter(([sql]) =>
+      String(sql).includes("count() as count"),
+    );
+    expect(histCalls.length).toBe(2);
+  });
 });

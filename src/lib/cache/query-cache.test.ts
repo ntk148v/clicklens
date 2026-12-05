@@ -176,6 +176,7 @@ describe("QueryCache", () => {
 
   test("generateDiscoverKey creates consistent cache key", () => {
     const params = {
+      username: "alice",
       database: "mydb",
       table: "mytable",
       filter: "status = 200",
@@ -194,8 +195,16 @@ describe("QueryCache", () => {
     expect(key1).toContain("discover");
   });
 
+  test("generateDiscoverKey gives different keys to different users", () => {
+    const p = { database: "d", table: "t", filter: "", clusterId: "c1" };
+    expect(cache.generateDiscoverKey({ ...p, username: "a" })).not.toBe(
+      cache.generateDiscoverKey({ ...p, username: "b" }),
+    );
+  });
+
   test("generateDiscoverKey handles optional parameters", () => {
     const params = {
+      username: "alice",
       database: "mydb",
       table: "mytable",
     };

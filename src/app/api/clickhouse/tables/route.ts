@@ -106,7 +106,7 @@ export async function GET(
       const resp = NextResponse.json({ success: true, data: cachedData });
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=30, stale-while-revalidate=60",
+        "private, no-store",
       );
       return resp;
     }
@@ -226,7 +226,7 @@ export async function GET(
       });
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=30, stale-while-revalidate=60",
+        "private, no-store",
       );
       return resp;
     } catch (error) {

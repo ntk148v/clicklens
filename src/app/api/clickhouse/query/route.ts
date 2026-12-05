@@ -6,7 +6,6 @@ import { validateSqlStatement } from "@/lib/sql/validator";
 import { checkRateLimit } from "@/lib/cache/rate-limit";
 import { getClientIdentifier } from "@/lib/auth/rate-limit";
 import { requireCsrf } from "@/lib/auth/csrf";
-import { getQueryCache } from "@/lib/cache/query-cache";
 import { validateRequest, validationErrorResponse } from "@/lib/validation";
 import { QueryRequestSchema } from "@/lib/validation/schemas";
 
@@ -86,9 +85,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const queryCache = getQueryCache();
-    const cacheEnabled = reqBody.cache !== false;
-
     let querySql = reqBody.sql;
     if (typeof reqBody.page === "number") {
       const pageSize = reqBody.pageSize ?? 1000;
@@ -120,50 +116,6 @@ export async function POST(request: NextRequest) {
     const queryId = reqBody.query_id
       ? `${QUERY_ID_PREFIX}${config.username}-${reqBody.query_id}`
       : undefined;
-
-    if (cacheEnabled && /^\s*SELECT\b/i.test(querySql)) {
-      const cacheKey = queryCache.generateSqlKey(querySql, reqBody.database, config.clusterId);
-      const cachedResult = queryCache.getCachedQuery(cacheKey);
-      
-      if (cachedResult) {
-        const cachedData = cachedResult.data as { meta?: unknown[]; data?: unknown[]; error?: string };
-        
-        const cachedStream = new ReadableStream({
-          start(controller) {
-            const encoder = new TextEncoder();
-            try {
-              if (cachedData.meta) {
-                controller.enqueue(encoder.encode(JSON.stringify({ type: "meta", data: cachedData.meta, rows: 0 }) + "\n"));
-              }
-              if (cachedData.data && Array.isArray(cachedData.data)) {
-                for (const row of cachedData.data) {
-                  controller.enqueue(encoder.encode(JSON.stringify({ type: "data", data: [row], rows_count: cachedData.data.length }) + "\n"));
-                }
-              }
-              controller.enqueue(encoder.encode(JSON.stringify({ 
-                type: "done", 
-                limit_reached: false,
-                statistics: { elapsed: 0, rows_read: cachedData.data?.length || 0, bytes_read: 0 },
-                cacheHit: true,
-                cacheAge: Date.now() - cachedResult.timestamp,
-              }) + "\n"));
-            } catch (e) {
-              controller.enqueue(encoder.encode(JSON.stringify({ type: "error", error: String(e) }) + "\n"));
-            } finally {
-              controller.close();
-            }
-          },
-        });
-        
-        return new Response(cachedStream, {
-          headers: {
-            "Content-Type": "application/x-ndjson; charset=utf-8",
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-          },
-        });
-      }
-    }
 
     const resultSet = await client.queryStream(querySql, {
       timeout,

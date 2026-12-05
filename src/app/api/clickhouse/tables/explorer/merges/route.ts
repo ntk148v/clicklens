@@ -155,7 +155,7 @@ export async function GET(
     });
     resp.headers.set(
       "Cache-Control",
-      "public, s-maxage=10, stale-while-revalidate=30",
+      "private, no-store",
     );
     return resp;
   } catch (error) {
