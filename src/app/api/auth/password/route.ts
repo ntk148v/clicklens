@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession , getSessionLensConfig } from "@/lib/auth";
-import { getUserConfig, createClient } from "@/lib/clickhouse";
+import {
+  getUserConfig,
+  createClient,
+  createUncachedClient,
+} from "@/lib/clickhouse";
 import { escapeSqlString, quoteIdentifier } from "@/lib/clickhouse/utils";
 import { updateSessionPassword } from "@/lib/auth/storage";
 import { checkRateLimit, getClientIdentifier } from "@/lib/auth/rate-limit";
@@ -92,7 +96,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userClient = createClient(userUserConfig);
+    const userClient = createUncachedClient(userUserConfig, {
+      requestTimeoutMs: 10_000,
+    });
     try {
       // Simple probe to verify credentials
       await userClient.query("SELECT 1");
@@ -102,6 +108,8 @@ export async function POST(request: NextRequest) {
         { success: false, error: "Current password incorrect" },
         { status: 401 },
       );
+    } finally {
+      await userClient.close();
     }
 
     // 2. Execution: Connect as lens_admin (service user) to perform the alteration
