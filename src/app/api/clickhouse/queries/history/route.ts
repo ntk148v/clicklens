@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSession , getSessionLensConfig } from "@/lib/auth";
+import { checkPermission, getSession, getSessionLensConfig } from "@/lib/auth";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
@@ -46,7 +46,7 @@ interface QueryHistoryResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<QueryHistoryResponse>> {
+): Promise<NextResponse<QueryHistoryResponse | { success: false; error: string }>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {
@@ -63,6 +63,9 @@ export async function GET(
         { status: 401 },
       );
     }
+
+    const permissionError = await checkPermission("canViewProcesses");
+    if (permissionError) return permissionError;
 
     if (!isLensUserConfigured()) {
       return NextResponse.json(

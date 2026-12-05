@@ -13,6 +13,7 @@ const mockGetOrSet = mock();
 // Mock module imports
 mock.module("@/lib/auth", () => ({
   getSession: mockGetSession,
+  checkPermission: async () => null,
 }));
 
 mock.module("@/lib/clickhouse", () => ({

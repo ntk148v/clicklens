@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSession , getSessionLensConfig } from "@/lib/auth";
+import { checkPermission, getSession, getSessionLensConfig } from "@/lib/auth";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
 import { getTableOverviewQuery } from "@/lib/clickhouse/queries/tables";
@@ -40,7 +40,7 @@ interface TableOverviewResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<TableOverviewResponse>> {
+): Promise<NextResponse<TableOverviewResponse | { success: false; error: string }>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {
@@ -57,6 +57,9 @@ export async function GET(
         { status: 401 },
       );
     }
+
+    const permissionError = await checkPermission("canBrowseTables");
+    if (permissionError) return permissionError;
 
     if (!isLensUserConfigured()) {
       return NextResponse.json(
