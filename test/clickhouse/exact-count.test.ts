@@ -8,10 +8,12 @@ import {
   executeApproximateCount,
   shouldUseExactCount,
   generateCacheKey,
+  getExactCountConnectionId,
   buildTableSource,
   COUNT_USAGE_GUIDE,
 } from "../../src/lib/clickhouse/exact-count";
 import type { ExactCountOptions } from "../../src/lib/clickhouse/exact-count";
+import type { ClickHouseClient } from "../../src/lib/clickhouse/client";
 
 const mockClient = {
   query: jest.fn(),
@@ -24,6 +26,19 @@ describe("exact-count", () => {
   });
 
   describe("generateCacheKey", () => {
+    test("includes the configured endpoint in the connection identity", () => {
+      const config = { clusterId: "local", host: "one", port: 8123, secure: false, verifySsl: true, username: "alice", password: "", database: "default" };
+      expect(getExactCountConnectionId(config)).not.toBe(getExactCountConnectionId({ ...config, host: "two" }));
+    });
+    test("does not share cached counts between connections for the same user", async () => {
+      const options = { database: "default", table: "events", username: "alice" };
+      const firstClient = { query: jest.fn().mockResolvedValue({ data: [{ cnt: 10 }] }) };
+      const secondClient = { query: jest.fn().mockResolvedValue({ data: [{ cnt: 99 }] }) };
+      await executeExactCount(firstClient as unknown as ClickHouseClient, { ...options, connectionId: "cluster-a" });
+      const result = await executeExactCount(secondClient as unknown as ClickHouseClient, { ...options, connectionId: "cluster-b" });
+      expect(result.count).toBe(99);
+      expect(secondClient.query).toHaveBeenCalledTimes(1);
+    });
     test("generates consistent cache key for same options", () => {
       const options1: ExactCountOptions = {
         database: "mydb",

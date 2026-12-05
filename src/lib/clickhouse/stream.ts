@@ -24,6 +24,7 @@ export interface FetchChunksParams {
   useExactCount?: boolean;
   // ClickHouse user, used to scope the exact count cache
   username: string;
+  connectionId: string;
 }
 
 /**
@@ -44,6 +45,7 @@ export async function* fetchChunks({
   safeTimeCol,
   useExactCount = false,
   username,
+  connectionId,
 }: FetchChunksParams) {
   // Clone to avoid mutating the caller's array (e.g. on retry or parallel calls)
   const whereConditions = [...callerConditions];
@@ -124,6 +126,7 @@ export async function* fetchChunks({
       database: dbName,
       table: tblName,
       username,
+      connectionId,
       whereConditions,
     }).then((result) => result.count);
   } else {

@@ -12,6 +12,7 @@
  */
 
 import type { ClickHouseClient } from "./client";
+import type { ClickHouseConfig } from "./config";
 import { LRUCacheImpl, createLRUCache, type LRUCacheOptions } from "../cache/lru-cache";
 import { quoteIdentifier, escapeSqlString } from "./utils";
 
@@ -22,6 +23,8 @@ export interface ExactCountOptions {
   table: string;
   /** ClickHouse user the count runs as (results are cached per user) */
   username: string;
+  /** Registry and endpoint identity for isolating cached counts. */
+  connectionId: string;
   /** Optional WHERE conditions */
   whereConditions?: string[];
   /** Use clustered table source (for distributed tables) */
@@ -75,16 +78,20 @@ export function configureExactCountCache(options: LRUCacheOptions): void {
  * Generate cache key for count query
  */
 export function generateCacheKey(options: ExactCountOptions): string {
-  const { database, table, username, whereConditions = [], clusterName, isDistributed } = options;
-  const parts = [
+  const { database, table, username, connectionId, whereConditions = [], clusterName, isDistributed } = options;
+  return JSON.stringify([
+    connectionId,
     username,
     database,
     table,
     isDistributed ? "distributed" : "local",
     clusterName || "none",
-    [...whereConditions].sort().join("|"),
-  ];
-  return parts.join(":");
+    [...whereConditions].sort(),
+  ]);
+}
+
+export function getExactCountConnectionId(config: ClickHouseConfig): string {
+  return JSON.stringify([config.clusterId, config.host, config.port, config.secure]);
 }
 
 /**

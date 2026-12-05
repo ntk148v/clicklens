@@ -9,7 +9,7 @@ import {
   ColumnDefinition,
 } from "@/lib/clickhouse/search";
 import { fetchChunks } from "@/lib/clickhouse/stream";
-import { executeExactCount } from "@/lib/clickhouse/exact-count";
+import { executeExactCount, getExactCountConnectionId } from "@/lib/clickhouse/exact-count";
 import { executeApproxCount } from "@/lib/clickhouse/approx-count";
 import { quoteIdentifier, escapeSqlString } from "@/lib/clickhouse/utils";
 import { validateFilter } from "@/lib/clickhouse/sql-validator";
@@ -441,6 +441,7 @@ export async function GET(request: Request) {
           database,
           table,
           username: config.username,
+          connectionId: getExactCountConnectionId(config),
           whereConditions: baseWhere,
           clusterName,
           isDistributed,
@@ -544,6 +545,7 @@ export async function GET(request: Request) {
       safeTimeCol: quotedTimeSortCol,
       useExactCount,
       username: config.username,
+      connectionId: getExactCountConnectionId(config),
     });
 
     const stream = new ReadableStream({

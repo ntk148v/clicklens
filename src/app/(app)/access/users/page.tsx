@@ -162,7 +162,7 @@ export default function UsersPage() {
       if (usersData.success) {
         setUsers(usersData.data || []);
       } else {
-        setError(usersData.error || "Failed to fetch users");
+        setError(getApiErrorMessage(usersData.error) || "Failed to fetch users");
         return;
       }
 
