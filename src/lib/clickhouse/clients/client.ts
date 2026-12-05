@@ -1,3 +1,4 @@
+import https from "https";
 import {
   createClient,
   type ClickHouseClient as OfficialClickHouseClient,
@@ -19,18 +20,31 @@ export class ClickHouseClientImpl implements ClickHouseClient {
   private client: OfficialClickHouseClient;
   private settings?: Record<string, unknown>;
 
-  constructor(config: ClickHouseConfig) {
+  constructor(
+    config: ClickHouseConfig,
+    options?: { requestTimeoutMs?: number },
+  ) {
     this.settings = config.settings;
     this.client = createClient({
       url: buildConnectionUrl(config),
       username: config.username,
       password: config.password,
       database: config.database,
-      request_timeout: 300_000, // Default 300s
+      request_timeout: options?.requestTimeoutMs ?? 300_000, // Default 300s
       application: "ClickLens",
-      // Note: @clickhouse/client automatically uses TLS when URL starts with https://
-      // For self-signed certificates, set NODE_TLS_REJECT_UNAUTHORIZED=0 in env
+      ...(config.secure && !config.verifySsl
+        ? {
+            http_agent: new https.Agent({
+              rejectUnauthorized: false,
+              keepAlive: true,
+            }),
+          }
+        : {}),
     });
+  }
+
+  async close(): Promise<void> {
+    await this.client.close();
   }
 
   async query<T = Record<string, unknown>>(
