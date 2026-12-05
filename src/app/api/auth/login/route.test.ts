@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, mock, beforeEach, afterEach } from "bun:test";
 import { NextRequest } from "next/server";
 
 const version = mock();
@@ -52,13 +52,24 @@ function req(body: unknown, headers: Record<string, string> = {}) {
 }
 
 describe("POST /api/auth/login", () => {
+  let originalProxyEnv: string | undefined;
+
   beforeEach(() => {
+    originalProxyEnv = process.env.TRUST_PROXY_HEADERS;
     clearAllRateLimits();
     version.mockReset();
     close.mockReset();
     close.mockResolvedValue(undefined);
     createUncachedClient.mockReset();
     createUncachedClient.mockReturnValue({ version, close });
+  });
+
+  afterEach(() => {
+    if (originalProxyEnv !== undefined) {
+      process.env.TRUST_PROXY_HEADERS = originalProxyEnv;
+    } else {
+      delete process.env.TRUST_PROXY_HEADERS;
+    }
   });
 
   it("returns 401 when ClickHouse rejects the credentials", async () => {
@@ -98,5 +109,41 @@ describe("POST /api/auth/login", () => {
     close.mockRejectedValue(new Error("close failed"));
     const res = await POST(req({ username: "u", password: "p" }));
     expect(res.status).toBe(200);
+  });
+
+  it("limits one username even when the User-Agent changes", async () => {
+    version.mockRejectedValue(
+      Object.assign(new Error("auth"), { code: "516" }),
+    );
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const res = await POST(
+        req(
+          { username: "victim", password: `p${i}` },
+          { "user-agent": `ua-${i}` },
+        ),
+      );
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+    expect(statuses[10]).toBe(429);
+  });
+
+  it("ignores a spoofed x-forwarded-for when proxy headers are not trusted", async () => {
+    delete process.env.TRUST_PROXY_HEADERS;
+    version.mockRejectedValue(
+      Object.assign(new Error("auth"), { code: "516" }),
+    );
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await POST(
+        req(
+          { username: `u${i}`, password: "p" },
+          { "x-forwarded-for": `9.9.9.${i}` },
+        ),
+      );
+      statuses.push(res.status);
+    }
+    expect(statuses[5]).toBe(429);
   });
 });

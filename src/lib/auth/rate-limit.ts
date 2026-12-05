@@ -13,45 +13,19 @@ export {
 } from "@/lib/cache/rate-limit";
 
 /**
- * Get list of trusted proxy IPs from environment.
- * Set TRUSTED_PROXY_IPS env var to a comma-separated list of proxy IPs.
- */
-export function getTrustedProxies(): string[] {
-  const ips = process.env.TRUSTED_PROXY_IPS;
-  return ips ? ips.split(",").map((ip) => ip.trim()) : [];
-}
-
-/**
- * Check if an IP is in the trusted proxy list.
- */
-export function isTrustedProxy(ip: string): boolean {
-  const trustedProxies = getTrustedProxies();
-  return trustedProxies.includes(ip);
-}
-
-/**
  * Get client identifier from request.
  *
- * SECURITY FIX: Only trusts X-Forwarded-For / X-Real-IP headers when the
- * immediate connection IP is in the trusted proxy list. This prevents
- * IP spoofing attacks where clients set these headers directly.
- *
- * @param request - The incoming request
- * @param connectionIp - The actual connection IP (from NextRequest.ip or similar)
+ * X-Forwarded-For / X-Real-IP are client-controlled unless a trusted reverse
+ * proxy overwrites them. They are read only when TRUST_PROXY_HEADERS=true.
+ * Otherwise the identifier is a hash of request signals.
  */
-export function getClientIdentifier(
-  request: Request,
-  connectionIp?: string,
-): string {
-  // Get the immediate connection IP
-  const clientIp = connectionIp || "unknown";
-
-  // Only trust forwarded headers if the connection came from a trusted proxy
-  if (isTrustedProxy(clientIp)) {
+export function getClientIdentifier(request: Request): string {
+  if (process.env.TRUST_PROXY_HEADERS === "true") {
     const forwardedFor = request.headers.get("x-forwarded-for");
     if (forwardedFor) {
-      // Take the first IP in the chain (closest to the client)
-      return forwardedFor.split(",")[0].trim();
+      // First IP in the chain is the original client
+      const first = forwardedFor.split(",")[0].trim();
+      if (first) return first;
     }
 
     const realIp = request.headers.get("x-real-ip");
@@ -60,13 +34,7 @@ export function getClientIdentifier(
     }
   }
 
-  // If we have a real connection IP, use it
-  if (clientIp !== "unknown") {
-    return clientIp;
-  }
-
   // Fallback: combine multiple request signals to make bucket rotation harder.
-  // An attacker must change ALL signals to escape their bucket.
   const ua = request.headers.get("user-agent") || "";
   const lang = request.headers.get("accept-language") || "";
   const encoding = request.headers.get("accept-encoding") || "";

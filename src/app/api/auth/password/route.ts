@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     // Rate limiting check - 5 attempts per minute per IP
     const clientIp = getClientIdentifier(request);
-    const rateLimit = await checkRateLimit(clientIp, {
+    const rateLimit = await checkRateLimit(`password:${clientIp}`, {
       maxRequests: 5,
       windowMs: 60000,
     });

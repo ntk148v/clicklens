@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth, checkPermission } from "@/lib/auth";
+import { getClientIdentifier } from "@/lib/auth/rate-limit";
 import { createClient, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { getTableEngine } from "@/lib/clickhouse/schema";
@@ -76,9 +77,7 @@ export async function GET(request: Request) {
 
     // Rate limiting check
     const rateLimiter = getGlobalRateLimiter();
-    const clientIp = request.headers.get('x-forwarded-for') || 
-                     request.headers.get('x-real-ip') || 
-                     'unknown';
+    const clientIp = getClientIdentifier(request);
     const rateLimitResult = await rateLimiter.check(clientIp);
     
     if (!rateLimitResult.allowed) {

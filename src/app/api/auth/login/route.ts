@@ -5,7 +5,8 @@
  * Connection details (host, port, protocol) come from environment.
  * Only username/password are provided by the user.
  *
- * Rate limited to 5 attempts per IP per minute to prevent brute-force attacks.
+ * Rate limited to 5 attempts per IP per minute and 10 attempts per username
+ * per 15 minutes to prevent brute-force attacks.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -44,7 +45,7 @@ export async function POST(
   try {
     // Rate limiting check - 5 attempts per minute per IP
     const clientIp = getClientIdentifier(request);
-    const rateLimit = await checkRateLimit(clientIp, {
+    const rateLimit = await checkRateLimit(`login:ip:${clientIp}`, {
       maxRequests: 5,
       windowMs: 60000,
     });
@@ -111,6 +112,26 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: "Password is too long" },
         { status: 400 },
+      );
+    }
+
+    // Per-username limit, independent of client IP and headers
+    const userLimit = await checkRateLimit(
+      `login:user:${clusterId}:${body.username}`,
+      { maxRequests: 10, windowMs: 900000 },
+    );
+    if (!userLimit.success) {
+      const retryAfterSeconds = Math.ceil(userLimit.resetIn / 1000);
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Too many login attempts. Please try again in ${retryAfterSeconds} seconds.`,
+          retryAfter: retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfterSeconds) },
+        },
       );
     }
 
