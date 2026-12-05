@@ -134,11 +134,22 @@ export function validateFilter(filter: string): ValidationResult {
   // body. Literal and identifier contents are data, not SQL, so they are
   // replaced with a placeholder before the pattern and keyword checks.
   // An unterminated quote is rejected - fail closed.
+  // Outside quotes, anything that ClickHouse may lex as a string, identifier
+  // or comment opener the scanner does not model is rejected - fail closed:
+  // `$` (heredoc $tag$...$tag$), `\`, non-ASCII (Unicode quotes), and
+  // comments (`--`, `/*`, `#`).
   let masked = '';
   let i = 0;
   while (i < trimmedFilter.length) {
     const ch = trimmedFilter[i];
     if (ch !== "'" && ch !== '`' && ch !== '"') {
+      if (ch === '$' || ch === '\\' || ch > '\x7f') {
+        return { valid: false, error: `Unsupported character in filter: ${ch}` };
+      }
+      const pair = trimmedFilter.slice(i, i + 2);
+      if (ch === '#' || pair === '--' || pair === '/*') {
+        return { valid: false, error: 'Comments are not allowed in filter' };
+      }
       masked += ch;
       i++;
       continue;
