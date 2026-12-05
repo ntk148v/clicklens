@@ -179,4 +179,52 @@ describe("Query API Route (Streaming)", () => {
     await res.body!.getReader().cancel();
     expect(mockQueryStream.mock.calls[0][1].abort_signal.aborted).toBe(true);
   });
+
+  it("keeps the done message when the row limit aborts the query", async () => {
+    const MAX_ROWS = 500000;
+    mockQueryStream.mockImplementation(
+      async (_sql: string, opts: { abort_signal: AbortSignal }) => ({
+        stream: () => {
+          const chunks: unknown[] = [
+            [["id"]],
+            [["UInt64"]],
+            Array.from({ length: MAX_ROWS + 1 }, (_, i) => [i]),
+          ];
+          let n = 0;
+          return {
+            [Symbol.asyncIterator]() {
+              return this;
+            },
+            async next() {
+              return n < chunks.length
+                ? { value: chunks[n++], done: false }
+                : { value: undefined, done: true };
+            },
+            async return() {
+              if (opts.abort_signal.aborted) {
+                throw new DOMException("aborted", "AbortError");
+              }
+              return { value: undefined, done: true };
+            },
+          };
+        },
+      }),
+    );
+    const res = await POST(createRequest({ sql: "SELECT 1" }));
+    const lines = (await consumeStreamChunks(res))
+      .join("")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+
+    expect(mockQueryStream.mock.calls[0][1].abort_signal.aborted).toBe(true);
+    expect(lines.some((l) => l.type === "error")).toBe(false);
+    const last = lines.at(-1);
+    expect(last.type).toBe("done");
+    expect(last.limit_reached).toBe(true);
+    const total = lines
+      .filter((l) => l.type === "data")
+      .reduce((n, l) => n + l.data.length, 0);
+    expect(total).toBe(MAX_ROWS);
+  });
 });

@@ -119,9 +119,12 @@ export async function POST(request: NextRequest) {
       : undefined;
 
     const queryAbort = new AbortController();
-    request.signal.addEventListener("abort", () => queryAbort.abort(), {
-      once: true,
-    });
+    const onRequestAbort = () => queryAbort.abort();
+    if (request.signal.aborted) {
+      queryAbort.abort();
+    } else {
+      request.signal.addEventListener("abort", onRequestAbort, { once: true });
+    }
     let isClosed = false;
 
     const resultSet = await client.queryStream(querySql, {
@@ -169,10 +172,10 @@ export async function POST(request: NextRequest) {
           return true;
         };
 
+        let batch: unknown[] = [];
         try {
           let lineCount = 0;
           let colNames: string[] = [];
-          let batch: unknown[] = [];
 
           for await (const chunk of stream) {
             if (isClosed) break;
@@ -276,14 +279,27 @@ export async function POST(request: NextRequest) {
           }
         } catch (err) {
           if (!isClosed) {
-            push({
-              type: "error",
-              error: formatQueryError(
-                err instanceof Error ? err : String(err),
-              ),
-            });
+            if (limitReached && queryAbort.signal.aborted) {
+              // Our own abort at MAX_ROWS: not an error. Keep the data and done.
+              if (batch.length > 0) {
+                push({ type: "data", data: batch, rows_count: rowsRead });
+              }
+              push({
+                type: "done",
+                limit_reached: true,
+                statistics: { elapsed: 0, rows_read: rowsRead, bytes_read: 0 },
+              });
+            } else {
+              push({
+                type: "error",
+                error: formatQueryError(
+                  err instanceof Error ? err : String(err),
+                ),
+              });
+            }
           }
         } finally {
+          request.signal.removeEventListener("abort", onRequestAbort);
           isClosed = true;
           try {
             controller.close();
