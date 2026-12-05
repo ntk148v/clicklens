@@ -310,7 +310,7 @@ function parseCreateQuery(
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<DependencyGraphResponse | { success: false; error: string }>> {
+): Promise<NextResponse<DependencyGraphResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { fetchApi } from "@/lib/api/client";
 import { MetadataCache } from "@/lib/clickhouse/metadata-cache";
 import { parseNDJSONStream } from "@/lib/streams/ndjson-parser";
+import { getApiErrorMessage } from "@/lib/utils";
 import type {
   TableSchema,
   DiscoverRow,
@@ -459,7 +460,7 @@ export function useDiscoverState(): DiscoverState & DiscoverActions {
         let msg = res.statusText;
         try {
           const err = await res.json();
-          msg = err.error || msg;
+          msg = getApiErrorMessage(err.error) || msg;
         } catch {
           // use statusText
         }

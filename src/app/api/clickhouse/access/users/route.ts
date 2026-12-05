@@ -7,7 +7,11 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionClickHouseConfig, checkPermission } from "@/lib/auth";
+import {
+  getSessionClickHouseConfig,
+  checkPermission,
+  type AuthErrorResponse,
+} from "@/lib/auth";
 import {
   createClient,
   isClickHouseError,
@@ -30,7 +34,7 @@ import { requireCsrf } from "@/lib/auth/csrf";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 
 // GET: List all users with their assigned roles
-export async function GET(): Promise<NextResponse<UsersResponse>> {
+export async function GET(): Promise<NextResponse<UsersResponse | AuthErrorResponse>> {
   try {
     // Check authorization
     const authError = await checkPermission("canManageUsers");
@@ -102,7 +106,9 @@ export interface CreateUserRequest {
 
 export async function POST(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     // CSRF protection for state-changing operation
     const csrfError = await requireCsrf(request);
@@ -227,7 +233,9 @@ export interface UpdateUserRequest {
 
 export async function PUT(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     // CSRF protection for state-changing operation
     const csrfError = await requireCsrf(request);
@@ -400,7 +408,9 @@ export interface DeleteUserRequest {
 
 export async function DELETE(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     // CSRF protection for state-changing operation
     const csrfError = await requireCsrf(request);

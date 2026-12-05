@@ -49,7 +49,7 @@ interface AnalyticsResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<AnalyticsResponse | { success: false; error: string }>> {
+): Promise<NextResponse<AnalyticsResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

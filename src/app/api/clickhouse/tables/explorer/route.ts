@@ -41,7 +41,7 @@ interface TableOverviewResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<TableOverviewResponse | { success: false; error: string }>> {
+): Promise<NextResponse<TableOverviewResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

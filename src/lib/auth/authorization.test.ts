@@ -113,6 +113,7 @@ const TEST_HOST = "authz-test-host";
 // while this suite runs, and delegate to the real modules otherwise.
 let active = false;
 let username = "analyst";
+let loggedIn = true;
 let roleGrants: RoleGrantRow[] = [];
 let grantRows: GrantRow[] = [];
 let showGrants: string[] = [];
@@ -182,7 +183,7 @@ mock.module("@/lib/auth", () => ({
   ...realAuth,
   getSession: async () =>
     active
-      ? { isLoggedIn: true, user: { username, clusterId: "c" } }
+      ? { isLoggedIn: loggedIn, user: { username, clusterId: "c" } }
       : realAuth.getSession(),
   getSessionClickHouseConfig: async () =>
     active
@@ -194,7 +195,7 @@ mock.module("@/lib/auth", () => ({
       : realAuth.getSessionLensConfig(),
 }));
 
-const { getUserPermissions } = await import("./authorization");
+const { getUserPermissions, checkPermission } = await import("./authorization");
 const { invalidatePermissionCache } = await import("@/lib/cache/auth-cache");
 
 describe("getUserPermissions", () => {
@@ -209,6 +210,7 @@ describe("getUserPermissions", () => {
   beforeEach(() => {
     invalidatePermissionCache();
     username = "analyst";
+    loggedIn = true;
     roleGrants = [];
     grantRows = [];
     showGrants = [];
@@ -275,5 +277,50 @@ describe("getUserPermissions", () => {
     const perms = await getUserPermissions();
     expect(perms!.has("canManageUsers")).toBe(true);
     expect(perms!.has("canViewSessionLogs")).toBe(true);
+  });
+});
+
+describe("checkPermission", () => {
+  beforeAll(() => {
+    active = true;
+  });
+  afterAll(() => {
+    active = false;
+    invalidatePermissionCache();
+  });
+
+  beforeEach(() => {
+    invalidatePermissionCache();
+    username = "analyst";
+    loggedIn = true;
+    roleGrants = [];
+    grantRows = [];
+    showGrants = ["GRANT SELECT ON *.* TO analyst"];
+  });
+
+  it("returns null when the permission is granted", async () => {
+    expect(await checkPermission("canDiscover")).toBeNull();
+  });
+
+  it("returns the standard error object with 403 when denied", async () => {
+    const res = await checkPermission("canManageUsers");
+    expect(res!.status).toBe(403);
+    const body = await res!.json();
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe(403);
+    expect(body.error.type).toBe("PERMISSION_DENIED");
+    expect(typeof body.error.message).toBe("string");
+    expect(typeof body.error.userMessage).toBe("string");
+  });
+
+  it("returns the standard error object with 401 when not logged in", async () => {
+    loggedIn = false;
+    const res = await checkPermission("canDiscover");
+    expect(res!.status).toBe(401);
+    const body = await res!.json();
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe(401);
+    expect(body.error.type).toBe("AUTH_REQUIRED");
+    expect(typeof body.error.userMessage).toBe("string");
   });
 });

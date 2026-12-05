@@ -12,6 +12,7 @@ import type { ClickHouseConfig } from "@/lib/clickhouse";
 // Re-export authorization utilities
 export {
   checkPermission,
+  type AuthErrorResponse,
   getGlobalAccess,
   getUserPermissions,
   type Permission,

@@ -48,7 +48,7 @@ interface ReplicasResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<ReplicasResponse | { success: false; error: string }>> {
+): Promise<NextResponse<ReplicasResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

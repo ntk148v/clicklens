@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cn, generateUUID, formatDateTime, formatDate } from "./utils";
+import { cn, generateUUID, formatDateTime, formatDate, getApiErrorMessage } from "./utils";
 
 describe("utils", () => {
   describe("cn", () => {
@@ -164,5 +164,20 @@ describe("utils", () => {
     test("handles leap year date", () => {
       expect(formatDate("2024-02-29")).toBe("2024-02-29");
     });
+  });
+});
+
+describe("getApiErrorMessage", () => {
+  test("returns string errors unchanged", () => {
+    expect(getApiErrorMessage("boom")).toBe("boom");
+  });
+
+  test("prefers userMessage from the error object", () => {
+    expect(getApiErrorMessage({ message: "tech", userMessage: "friendly" })).toBe("friendly");
+  });
+
+  test("falls back to message, then undefined", () => {
+    expect(getApiErrorMessage({ message: "tech" })).toBe("tech");
+    expect(getApiErrorMessage(undefined)).toBeUndefined();
   });
 });

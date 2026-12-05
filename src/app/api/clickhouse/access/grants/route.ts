@@ -6,7 +6,11 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionClickHouseConfig, checkPermission } from "@/lib/auth";
+import {
+  getSessionClickHouseConfig,
+  checkPermission,
+  type AuthErrorResponse,
+} from "@/lib/auth";
 import {
   createClient,
   isClickHouseError,
@@ -98,7 +102,7 @@ export interface GrantsResponse {
   error?: string;
 }
 
-export async function GET(): Promise<NextResponse<GrantsResponse>> {
+export async function GET(): Promise<NextResponse<GrantsResponse | AuthErrorResponse>> {
   try {
     const authError = await checkPermission("canManageUsers");
     if (authError) return authError;
@@ -149,7 +153,9 @@ export interface GrantRequest {
 
 export async function POST(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     const csrfError = await requireCsrf(request);
     if (csrfError) return csrfError;
@@ -241,7 +247,9 @@ export interface RevokeRequest {
 
 export async function DELETE(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     const csrfError = await requireCsrf(request);
     if (csrfError) return csrfError;
