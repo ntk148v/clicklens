@@ -12,8 +12,12 @@ const LEADING_TRIVIA_REGEX = /(?:--.*?(?:\n|$)|\/\*[\s\S]*?\*\/|\s)+/y;
 /** Trailing whitespace and comments, after a `FORMAT <name>` clause. */
 const TRAILING_FORMAT_REGEX = /\bFORMAT\s+[A-Za-z0-9_]+\s*(?:--.*?(?:\n|$)|\/\*[\s\S]*?\*\/|\s)*$/i;
 
-/** A `SETTINGS` keyword, matched with a word boundary. */
-const SETTINGS_KEYWORD_REGEX = /\bSETTINGS\b/i;
+/**
+ * A real `SETTINGS key = value` clause: the SETTINGS keyword preceded by
+ * whitespace or `)` (never a `.`, so `system.settings` does not match),
+ * followed by whitespace, an identifier and `=` (e.g. `SETTINGS max_threads = 1`).
+ */
+const SETTINGS_CLAUSE_REGEX = /(?:^|[\s)])SETTINGS(?![.\w])\s+[A-Za-z_][A-Za-z0-9_]*\s*=/i;
 
 /** First keyword must be SELECT or WITH (case-insensitive). */
 const FIRST_KEYWORD_REGEX = /^(?:WITH|SELECT)\b/i;
@@ -44,7 +48,7 @@ export function wrapWithPagination(
 
   const lastParenIndex = trimmed.lastIndexOf(")");
   const afterLastParen = lastParenIndex === -1 ? trimmed : trimmed.slice(lastParenIndex + 1);
-  if (SETTINGS_KEYWORD_REGEX.test(afterLastParen)) return null;
+  if (SETTINGS_CLAUSE_REGEX.test(afterLastParen)) return null;
 
   return `SELECT * FROM (\n${trimmed}\n) LIMIT ${pageSize} OFFSET ${offset}`;
 }
