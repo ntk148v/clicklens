@@ -53,11 +53,6 @@ env:
   CLICKHOUSE_DB: default
   CI: true
 
-permissions:
-  contents: read
-  id-token: write
-  packages: write
-
 jobs:
   job:
     name: ${{ inputs.job-type }}
