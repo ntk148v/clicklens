@@ -13,10 +13,6 @@ mock.module("@/lib/auth", () => ({
   getSessionLensConfig: async () => ({ clusterId: "c1", host: "h" }),
 }));
 mock.module("@/lib/auth/csrf", () => ({ requireCsrf: async () => null }));
-mock.module("@/lib/auth/rate-limit", () => ({
-  checkRateLimit: async () => ({ success: true, resetIn: 0 }),
-  getClientIdentifier: () => "ip",
-}));
 mock.module("@/lib/auth/storage", () => ({
   updateSessionPassword: async () => {},
 }));
@@ -30,6 +26,7 @@ mock.module("@/lib/clickhouse/cluster", () => ({
 }));
 
 import { POST } from "./route";
+import { clearAllRateLimits } from "@/lib/cache/rate-limit";
 
 function req(body: Record<string, string>) {
   return new NextRequest("http://localhost/api/auth/password", {
@@ -40,6 +37,7 @@ function req(body: Record<string, string>) {
 
 describe("POST /api/auth/password", () => {
   beforeEach(() => {
+    clearAllRateLimits();
     admin.command.mockReset();
     admin.command.mockResolvedValue(undefined);
     probe.query.mockReset();
