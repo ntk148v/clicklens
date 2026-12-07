@@ -1,5 +1,7 @@
-import { describe, it, expect, mock } from "bun:test";
+import { afterEach, beforeEach, describe, it, expect, spyOn } from "bun:test";
 import https from "https";
+import * as clickhouse from "@clickhouse/client";
+import { ClickHouseClientImpl } from "./client";
 
 interface RecordedOptions {
   http_agent?: unknown;
@@ -7,15 +9,6 @@ interface RecordedOptions {
 }
 
 const recordedOptions: RecordedOptions[] = [];
-
-mock.module("@clickhouse/client", () => ({
-  createClient: (options: RecordedOptions) => {
-    recordedOptions.push(options);
-    return { close: async () => {} };
-  },
-}));
-
-const { ClickHouseClientImpl } = await import("./client");
 
 const base = {
   host: "h",
@@ -28,6 +21,18 @@ const base = {
 };
 
 describe("ClickHouseClientImpl", () => {
+  beforeEach(() => {
+    spyOn(clickhouse, "createClient").mockImplementation((options) => {
+      recordedOptions.push(options);
+      return { close: async () => {} } as ReturnType<typeof clickhouse.createClient>;
+    });
+  });
+
+  afterEach(() => {
+    spyOn(clickhouse, "createClient").mockRestore();
+    recordedOptions.length = 0;
+  });
+
   it("disables certificate checks when secure and verifySsl is false", () => {
     new ClickHouseClientImpl({ ...base, secure: true, verifySsl: false });
     const agent = recordedOptions.at(-1)!.http_agent as https.Agent;

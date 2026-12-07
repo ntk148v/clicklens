@@ -1,5 +1,7 @@
 # ---- Base ----
-FROM oven/bun:1.3.6 AS base
+FROM oven/bun:1.3.6 AS bun
+FROM node:22-bookworm-slim AS base
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 
 # ---- Install Dependencies ----
@@ -24,14 +26,14 @@ RUN test -n "$APP_VERSION" && \
     NEXT_PUBLIC_APP_VERSION="$APP_VERSION" bun run build
 
 # ---- Final Image ----
-FROM oven/bun:1.3.6-slim AS runner
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 # Copy standalone build and static assets
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 ENV NODE_ENV=production
-USER bun
+USER node
 EXPOSE 3000
-# Run Next.js using Bun’s runtime entrypoint
-CMD ["bun", "server.js"]
+# Run the standalone Next.js server with Node.js
+CMD ["node", "server.js"]
