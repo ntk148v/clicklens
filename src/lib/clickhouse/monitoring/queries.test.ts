@@ -26,10 +26,11 @@ describe("Monitoring Queries Validation", () => {
   beforeAll(async () => {
     // Check if ClickHouse is available
     try {
-      await client.query({
+      const result = await client.query({
         query: "SELECT 1",
         format: "JSONEachRow",
       });
+      await result.json();
       clickhouseAvailable = true;
     } catch (e) {
       const msg = (e instanceof Error ? e.message : String(e)).toString();
@@ -83,11 +84,12 @@ describe("Monitoring Queries Validation", () => {
         }
       }
 
-      await client.query({
+      const result = await client.query({
         query: queryToCheck,
         format: "JSONEachRow",
         query_params: queryParams,
       });
+      await result.json();
     } catch (e: unknown) {
       const msg = (e instanceof Error ? e.message : String(e)).toString();
 
