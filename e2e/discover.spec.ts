@@ -58,7 +58,7 @@ test.describe("Discover Feature", () => {
     await page.waitForTimeout(200);
 
     // Click tables option
-    const tablesOption = page.getByRole("option", { name: "tables" }).first();
+    const tablesOption = page.getByRole("option", { name: /^tables\s*\(/ }).first();
     await tablesOption.scrollIntoViewIfNeeded();
     await tablesOption.click();
     await page.waitForTimeout(500);
@@ -66,10 +66,8 @@ test.describe("Discover Feature", () => {
     // Verify Grid Loading/Loaded
     await expect(page.locator("table")).toBeVisible({ timeout: 15000 });
 
-    // Verify some data
-    await expect(
-      page.locator("td").filter({ hasText: "system" }).first(),
-    ).toBeVisible({ timeout: 5000 });
+    // Verify that the first page contains rows, regardless of their database.
+    await expect(page.locator("tbody tr").first()).toBeVisible({ timeout: 5000 });
   });
 
   test("should filter columns", async ({ page, browserName }) => {
@@ -110,7 +108,7 @@ test.describe("Discover Feature", () => {
     await page.waitForTimeout(200);
 
     // Click tables option
-    const tablesOption = page.getByRole("option", { name: "tables" }).first();
+    const tablesOption = page.getByRole("option", { name: /^tables\s*\(/ }).first();
     await tablesOption.scrollIntoViewIfNeeded();
     await tablesOption.click();
     await page.waitForTimeout(500);
@@ -127,18 +125,19 @@ test.describe("Discover Feature", () => {
     if (await label.isVisible()) {
       // Click label to toggle
       await label.click();
-      await page.waitForTimeout(300);
+      await page.getByRole("button", { name: "Search", exact: true }).click();
 
       // Verify header is gone
       await expect(
-        page.getByRole("columnheader", { name: colName }),
+        page.getByRole("columnheader", { name: colName, exact: true }),
       ).not.toBeVisible();
 
       // Check it back
       await label.click();
+      await page.getByRole("button", { name: "Search", exact: true }).click();
       await page.waitForTimeout(300);
       await expect(
-        page.getByRole("columnheader", { name: colName }),
+        page.getByRole("columnheader", { name: colName, exact: true }),
       ).toBeVisible();
     }
   });
@@ -181,22 +180,14 @@ test.describe("Discover Feature", () => {
     await page.waitForTimeout(200);
 
     // Click tables option
-    const tablesOption = page.getByRole("option", { name: "tables" }).first();
+    const tablesOption = page.getByRole("option", { name: /^tables\s*\(/ }).first();
     await tablesOption.scrollIntoViewIfNeeded();
     await tablesOption.click();
     await page.waitForTimeout(500);
 
-    // Type in Query Bar
-    const editor = page.locator(".cm-content");
-    await expect(editor).toBeVisible({ timeout: 10000 });
-
-    await editor.click();
-    await page.waitForTimeout(200);
-    await page.keyboard.type("name = 'tables'", { delay: 50 });
-
-    // Execute
-    await page.locator("button:has(.lucide-refresh-cw)").click();
-    await page.waitForTimeout(300);
+    await page.getByPlaceholder(/Filter with ClickHouse SQL/)
+      .fill("name = 'tables'");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
 
     await expect(page.locator("table")).toBeVisible({ timeout: 15000 });
 

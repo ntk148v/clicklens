@@ -26,6 +26,12 @@ describe("Session Storage", () => {
     expect(retrieved).toEqual(mockUser);
   });
 
+  test("keeps sessions accessible after the storage module is reloaded", async () => {
+    const sessionId = createSession(mockUser);
+    const reloaded = await import(`./storage?reload=${Date.now()}`);
+    expect(reloaded.getSessionUser(sessionId)).toEqual(mockUser);
+  });
+
   test("destroys session", () => {
     const sessionId = createSession(mockUser);
     expect(getSessionUser(sessionId)).toBeDefined();

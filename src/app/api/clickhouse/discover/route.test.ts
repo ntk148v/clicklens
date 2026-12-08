@@ -220,6 +220,21 @@ describe("Discover API Route", () => {
     expect(histCalls.length).toBe(2);
   });
 
+  it("does not reuse a histogram for a different time column", async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (sql.includes("toStartOfInterval")) {
+        return { data: [{ time: sql.includes("`created_at`") ? "created" : "updated", count: 1 }] };
+      }
+      return { data: [] };
+    });
+    const url = "http://localhost/api/clickhouse/discover?mode=histogram&database=cache_time_db&table=events";
+    const first = await (await GET(createRequest(`${url}&timeColumn=created_at`))).json();
+    const second = await (await GET(createRequest(`${url}&timeColumn=updated_at`))).json();
+
+    expect(first.histogram).toEqual([{ time: "created", count: 1 }]);
+    expect(second.histogram).toEqual([{ time: "updated", count: 1 }]);
+  });
+
   it("rejects an invalid filter in histogram mode", async () => {
     const res = await GET(
       createRequest(

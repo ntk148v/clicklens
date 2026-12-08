@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     } finally {
-      await userClient.close();
+      await userClient.close().catch(() => {});
     }
 
     // 2. Execution: Connect as lens_admin (service user) to perform the alteration

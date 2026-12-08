@@ -28,6 +28,10 @@ const clicklensTrailingSlash =
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  allowedDevOrigins: (process.env.CLICKLENS_DEV_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   basePath: clicklensBasePath || undefined,
   trailingSlash: clicklensTrailingSlash,
   env: {
