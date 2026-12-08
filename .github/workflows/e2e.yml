@@ -29,12 +29,14 @@ env:
   CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
   CLICKHOUSE_DB: default
   SESSION_SECRET: ci-test-session-secret-32characters
+  # Playwright connects to the production server over HTTP on localhost.
+  DISABLE_SECURE_COOKIES: "true"
   CI: true
 
 jobs:
   build:
     name: Build Next.js App
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
 
@@ -71,8 +73,7 @@ jobs:
     name: E2E Tests
     needs: build
     timeout-minutes: 60
-    continue-on-error: true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -134,13 +135,11 @@ jobs:
 
       - name: Cache Playwright browsers
         uses: actions/cache@v5
-        id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}
+          key: ${{ runner.os }}-ubuntu-24.04-playwright-${{ env.PLAYWRIGHT_VERSION }}
 
       - name: Install Playwright Browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bunx playwright install --with-deps
 
       - name: Run Playwright tests (${{ matrix.browser }})
