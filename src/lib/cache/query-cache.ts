@@ -323,6 +323,7 @@ export class QueryCache {
     database: string;
     table: string;
     filter?: string;
+    timeColumn?: string;
     timeRange?: { minTime?: string; maxTime?: string };
     columns?: string[];
     groupBy?: string;
@@ -337,6 +338,7 @@ export class QueryCache {
       database: params.database,
       table: params.table,
       filter: params.filter,
+      timeColumn: params.timeColumn,
       columns: params.columns,
       groupBy: params.groupBy,
       orderBy: params.orderBy,

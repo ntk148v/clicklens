@@ -111,7 +111,7 @@ describe("POST /api/auth/login", () => {
     expect(res.status).toBe(200);
   });
 
-  it("limits one username even when the User-Agent changes", async () => {
+  it("does not lock a username for other clients after failed attempts", async () => {
     version.mockRejectedValue(
       Object.assign(new Error("auth"), { code: "516" }),
     );
@@ -126,7 +126,9 @@ describe("POST /api/auth/login", () => {
       statuses.push(res.status);
     }
     expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
-    expect(statuses[10]).toBe(429);
+    expect(statuses[10]).toBe(401);
+    version.mockResolvedValue("25.12.1");
+    expect((await POST(req({ username: "victim", password: "correct" }, { "user-agent": "victim-browser" }))).status).toBe(200);
   });
 
   it("ignores a spoofed x-forwarded-for when proxy headers are not trusted", async () => {

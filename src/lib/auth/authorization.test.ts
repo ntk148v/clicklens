@@ -116,6 +116,7 @@ let username = "analyst";
 let roleGrants: RoleGrantRow[] = [];
 let grantRows: GrantRow[] = [];
 let showGrants: string[] = [];
+let canReadOwnProcesses = false;
 
 function matchingGrants(sql: string): GrantRow[] {
   return grantRows.filter(
@@ -160,6 +161,7 @@ function testCreateClient(config: { host: string; username: string }) {
   }
   return {
     query: async (sql: string) => {
+      if (config.username !== "lens" && canReadOwnProcesses && sql.includes("system.processes")) return { data: [] };
       if (config.username !== "lens") throw new Error("denied");
       return { data: lensQuery(sql) };
     },
@@ -210,6 +212,22 @@ describe("getUserPermissions", () => {
     roleGrants = [];
     grantRows = [];
     showGrants = [];
+    canReadOwnProcesses = false;
+  });
+
+  it("does not grant process monitoring from access to the user's own processes", async () => {
+    canReadOwnProcesses = true;
+    expect((await getUserPermissions())!.has("canViewProcesses")).toBe(false);
+  });
+
+  it("allows users with the query monitor role to view processes", async () => {
+    roleGrants = [{ user_name: "analyst", role_name: null, granted_role_name: "clicklens_query_monitor" }];
+    expect((await getUserPermissions())!.has("canViewProcesses")).toBe(true);
+  });
+
+  it("allows users with the cluster monitor role to view processes", async () => {
+    roleGrants = [{ user_name: "analyst", role_name: null, granted_role_name: "clicklens_cluster_monitor" }];
+    expect((await getUserPermissions())!.has("canViewProcesses")).toBe(true);
   });
 
   it("gives only data permissions for SELECT ON *.*", async () => {

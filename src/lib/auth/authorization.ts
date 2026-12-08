@@ -133,11 +133,8 @@ async function computeAllPermissions(
     }},
     { permission: "canViewProcesses", check: async () => {
       if (effectiveRoles.has("clicklens_query_monitor")) return true;
-      if (hasGlobalAdminAccess) return true;
-      try {
-        await client.query("SELECT 1 FROM system.processes LIMIT 1");
-        return true;
-      } catch { return false; }
+      if (effectiveRoles.has("clicklens_cluster_monitor")) return true;
+      return hasGlobalAdminAccess;
     }},
     { permission: "canKillQueries", check: async () => {
       if (effectiveRoles.has("clicklens_user_admin")) return true;

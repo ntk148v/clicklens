@@ -2,6 +2,32 @@ import { fetchChunks } from "./stream";
 import { describe, it, expect, mock } from "bun:test";
 
 describe("fetchChunks", () => {
+  it("emits an error when a time-windowed query fails", async () => {
+    const client = {
+      query: mock(async (sql: string) => {
+        if (sql.includes("count()")) return { data: [{ cnt: 0 }] };
+        throw new Error("Unknown column: invalid_column");
+      }) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const chunks: string[] = [];
+    for await (const chunk of fetchChunks({
+      client,
+      tableSource: "system.tables",
+      whereConditions: ["invalid_column = 1"],
+      timeColumn: "event_time",
+      minTime: "2023-01-01T00:00:00Z",
+      maxTime: "2023-01-01T01:00:00Z",
+      limit: 100,
+      selectClause: "*",
+      orderByClause: "",
+      safeTimeCol: "event_time",
+    })) chunks.push(chunk);
+
+    expect(chunks.map((chunk) => JSON.parse(chunk))).toContainEqual({
+      error: "Error: Unknown column: invalid_column",
+    });
+  });
+
   it("should generate correct SQL with toDateTime64 for time filtering", async () => {
     const mockClient = {
       query: mock(async (query: string) => {

@@ -68,19 +68,21 @@ function decryptPassword(encrypted: EncryptedPassword): string {
 }
 
 // In-memory store: SessionID -> SessionEntry
-const sessionStore = new Map<string, SessionEntry>();
+const sessionGlobals = globalThis as typeof globalThis & {
+  clicklensSessionStore?: Map<string, SessionEntry>;
+  clicklensSessionCleanup?: ReturnType<typeof setInterval>;
+};
+const sessionStore = (sessionGlobals.clicklensSessionStore ??= new Map());
 
 // Configuration
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // Cleanup every hour
 
 // Periodic cleanup
-let cleanupInterval: ReturnType<typeof setInterval> | null = null;
-
 function startCleanup() {
-  if (cleanupInterval) return;
+  if (sessionGlobals.clicklensSessionCleanup) return;
 
-  cleanupInterval = setInterval(() => {
+  const cleanupInterval = setInterval(() => {
     const now = Date.now();
     for (const [id, entry] of sessionStore.entries()) {
       if (now > entry.expiresAt) {
@@ -88,6 +90,7 @@ function startCleanup() {
       }
     }
   }, CLEANUP_INTERVAL_MS);
+  sessionGlobals.clicklensSessionCleanup = cleanupInterval;
 
   if (cleanupInterval.unref) {
     cleanupInterval.unref();

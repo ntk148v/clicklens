@@ -143,6 +143,7 @@ export function useDiscoverFetch(options: UseDiscoverFetchOptions): UseDiscoverF
               onRowsReceived(batch);
             },
             onError: (errMsg: string) => {
+              onError(errMsg);
               toast({
                 variant: "destructive",
                 title: "Stream Error",

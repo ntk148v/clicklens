@@ -1,43 +1,28 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from "@playwright/test";
+import { openSystemTables } from "./utils";
 
-test.describe('Discover Error Display', () => {
+test.describe("Discover Error Display", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/discover');
+    await openSystemTables(page);
+    await page.getByPlaceholder(/Filter with ClickHouse SQL/).fill("invalid_column = 'test'");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
   });
 
-  test('should show error display for invalid query', async ({ page }) => {
-    // Select database and table
-    await page.selectOption('[aria-label="Select database"]', 'default');
-    await page.selectOption('[aria-label="Select table"]', 'system.query_log');
-
-    // Enter invalid query
-    await page.fill('input[placeholder*="Filter"]', 'invalid_column = \'test\'');
-    await page.click('button:has-text("Search")');
-
-    // Check error display appears
-    await expect(page.locator('text=Unknown column')).toBeVisible();
-    await expect(page.locator('text=Refresh Schema')).toBeVisible();
+  test("shows a streamed query error", async ({ page }) => {
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+    await expect(page.getByText(/invalid_column/i).first()).toBeVisible();
   });
 
-  test('should retry query when retry button clicked', async ({ page }) => {
-    // Setup
-    await page.selectOption('[aria-label="Select database"]', 'default');
-    await page.selectOption('[aria-label="Select table"]', 'system.query_log');
-
-    // Enter valid query
-    await page.fill('input[placeholder*="Filter"]', 'type = \'QueryFinish\'');
-    await page.click('button:has-text("Search")');
-    await page.waitForSelector('[data-slot="table-row"]');
-
-    // Store row count
-    const initialRows = await page.locator('[data-slot="table-row"]').count();
-
-    // Click retry
-    await page.click('button:has-text("Retry")');
-    await page.waitForSelector('[data-slot="table-row"]');
-
-    // Check results loaded
-    const retryRows = await page.locator('[data-slot="table-row"]').count();
-    expect(retryRows).toBe(initialRows);
+  test("retries the failed query", async ({ page }) => {
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    await expect(retry).toBeVisible();
+    const request = page.waitForRequest((r) =>
+      r.url().includes("/api/clickhouse/discover?") &&
+      new URL(r.url()).searchParams.get("mode") === "data" &&
+      new URL(r.url()).searchParams.get("filter") === "invalid_column = 'test'",
+    );
+    await retry.click();
+    await request;
+    await expect(retry).toBeVisible();
   });
 });

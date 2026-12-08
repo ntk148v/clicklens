@@ -59,4 +59,16 @@ describe("POST /api/auth/password", () => {
     expect(res.status).toBe(200);
     expect(admin.command.mock.calls[0][0]).toContain("IDENTIFIED BY 'newpass123'");
   });
+
+  it("preserves successful verification if closing the probe fails", async () => {
+    probe.query.mockResolvedValue({ data: [{ "1": 1 }] });
+    probe.close.mockRejectedValue(new Error("close failed"));
+    expect((await POST(req({ currentPassword: "right", newPassword: "newpass123" }))).status).toBe(200);
+  });
+
+  it("preserves the incorrect-password response if closing the probe fails", async () => {
+    probe.query.mockRejectedValue(new Error("authentication failed"));
+    probe.close.mockRejectedValue(new Error("close failed"));
+    expect((await POST(req({ currentPassword: "wrong", newPassword: "newpass123" }))).status).toBe(401);
+  });
 });
