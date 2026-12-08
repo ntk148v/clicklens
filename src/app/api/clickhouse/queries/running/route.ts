@@ -34,7 +34,7 @@ interface RunningQueriesResponse {
   };
 }
 
-export async function GET(): Promise<NextResponse<RunningQueriesResponse | { success: false; error: string }>> {
+export async function GET(): Promise<NextResponse<RunningQueriesResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

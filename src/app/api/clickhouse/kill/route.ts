@@ -6,7 +6,11 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionClickHouseConfig, checkPermission } from "@/lib/auth";
+import {
+  getSessionClickHouseConfig,
+  checkPermission,
+  type AuthErrorResponse,
+} from "@/lib/auth";
 import { createClient, isClickHouseError } from "@/lib/clickhouse";
 import { checkRateLimit, getClientIdentifier } from "@/lib/auth/rate-limit";
 import { requireCsrf } from "@/lib/auth/csrf";
@@ -25,7 +29,7 @@ const KILL_RATE_WINDOW_MS = 60000;
 
 export async function POST(
   request: NextRequest,
-): Promise<NextResponse<KillResponse>> {
+): Promise<NextResponse<KillResponse | AuthErrorResponse>> {
   try {
     const clientId = getClientIdentifier(request);
     const rateLimit = await checkRateLimit(`kill:${clientId}`, {

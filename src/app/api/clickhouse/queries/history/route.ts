@@ -48,7 +48,7 @@ interface QueryHistoryResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<QueryHistoryResponse | { success: false; error: string }>> {
+): Promise<NextResponse<QueryHistoryResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

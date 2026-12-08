@@ -49,7 +49,7 @@ interface MergesResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<MergesResponse | { success: false; error: string }>> {
+): Promise<NextResponse<MergesResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

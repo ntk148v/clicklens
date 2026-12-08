@@ -272,3 +272,20 @@ export function formatDate(
     date.getDate()
   )}`;
 }
+
+/**
+ * Get a display message from an API `error` field.
+ * The field is either a string or an object with `userMessage` / `message`.
+ */
+export function getApiErrorMessage(error: unknown): string | undefined {
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object") {
+    const { userMessage, message } = error as {
+      userMessage?: unknown;
+      message?: unknown;
+    };
+    if (typeof userMessage === "string" && userMessage) return userMessage;
+    if (typeof message === "string" && message) return message;
+  }
+  return undefined;
+}

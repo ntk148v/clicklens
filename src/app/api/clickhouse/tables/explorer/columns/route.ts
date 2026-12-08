@@ -43,7 +43,7 @@ interface ColumnsResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<ColumnsResponse | { success: false; error: string }>> {
+): Promise<NextResponse<ColumnsResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

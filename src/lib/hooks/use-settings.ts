@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { fetchApi } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/components/auth";
 
 export interface ClickHouseSetting {
@@ -62,7 +63,7 @@ export function useSettings(
       if (data.success) {
         setSettings(data.settings);
       } else {
-        setError(data.error || "Failed to fetch settings");
+        setError(getApiErrorMessage(data.error) || "Failed to fetch settings");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch settings");
@@ -89,7 +90,7 @@ export function useSettings(
       const result = await response.json();
 
       if (!result.success) {
-        throw new Error(result.error || "Failed to update setting");
+        throw new Error(getApiErrorMessage(result.error) || "Failed to update setting");
       }
 
       await fetchData();

@@ -7,7 +7,11 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionClickHouseConfig, checkPermission } from "@/lib/auth";
+import {
+  getSessionClickHouseConfig,
+  checkPermission,
+  type AuthErrorResponse,
+} from "@/lib/auth";
 import {
   createClient,
   isClickHouseError,
@@ -120,7 +124,7 @@ function extractDataPrivileges(grants: SystemGrant[]): DataPrivilege[] {
 }
 
 // GET: List all roles (including feature roles as view-only)
-export async function GET(): Promise<NextResponse<RolesResponse>> {
+export async function GET(): Promise<NextResponse<RolesResponse | AuthErrorResponse>> {
   try {
     // Check authorization
     const authError = await checkPermission("canManageUsers");
@@ -245,7 +249,9 @@ export interface CreateRoleRequest {
 
 export async function POST(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     // CSRF protection for state-changing operation
     const csrfError = await requireCsrf(request);
@@ -398,7 +404,9 @@ export interface UpdateRoleRequest {
 
 export async function PUT(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     // CSRF protection for state-changing operation
     const csrfError = await requireCsrf(request);
@@ -579,7 +587,9 @@ export interface DeleteRoleRequest {
 
 export async function DELETE(
   request: NextRequest,
-): Promise<NextResponse<{ success: boolean; error?: string }>> {
+): Promise<
+  NextResponse<{ success: boolean; error?: string } | AuthErrorResponse>
+> {
   try {
     // CSRF protection for state-changing operation
     const csrfError = await requireCsrf(request);

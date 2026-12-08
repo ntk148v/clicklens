@@ -16,10 +16,11 @@ import {
   type RunningQuery,
 } from "@/lib/hooks/use-query-analytics";
 import { formatBytes } from "@/lib/hooks/use-monitoring";
-import { cn } from "@/lib/utils";
+import { cn, getApiErrorMessage } from "@/lib/utils";
 // Table imports removed as we use VirtualizedDataTable
 import { VirtualizedDataTable } from "@/components/logging/VirtualizedDataTable";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 
 import {
@@ -86,10 +87,15 @@ export function RunningTab({ refreshInterval }: RunningTabProps) {
         body: JSON.stringify({ queryId }),
       });
       const result = await response.json();
-      if (result.success) {
-        // Refresh the list after kill
-        await refetch();
+      if (!result.success) {
+        toast({
+          variant: "destructive",
+          title: "Failed to kill query",
+          description: getApiErrorMessage(result.error),
+        });
       }
+      // Refresh the list either way: the query may have finished already
+      await refetch();
     } catch (err) {
       console.error("Failed to kill query:", err);
     } finally {

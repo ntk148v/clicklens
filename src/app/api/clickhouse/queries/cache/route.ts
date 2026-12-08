@@ -40,7 +40,7 @@ interface QueryCacheResponse {
   };
 }
 
-export async function GET(): Promise<NextResponse<QueryCacheResponse | { success: false; error: string }>> {
+export async function GET(): Promise<NextResponse<QueryCacheResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

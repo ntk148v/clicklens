@@ -6,6 +6,7 @@ import {
   type ClickHouseError,
 } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
+import { getExactCountConnectionId } from "@/lib/clickhouse/exact-count";
 import { ApiErrors } from "@/lib/api";
 import { fetchChunks } from "@/lib/clickhouse/stream";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
@@ -180,6 +181,8 @@ export async function GET(request: Request) {
     // Start Stream
     const iterator = fetchChunks({
       client,
+      username: config.username,
+      connectionId: getExactCountConnectionId(config),
       tableSource,
       whereConditions,
       timeColumn,

@@ -98,7 +98,7 @@ import {
   type DataPrivilegeType,
 } from "@/lib/rbac";
 import type { SystemRole } from "@/lib/clickhouse";
-import { cn } from "@/lib/utils";
+import { cn, getApiErrorMessage } from "@/lib/utils";
 import { PaginationControls } from "@/components/monitoring";
 
 import { useToast } from "@/components/ui/use-toast";
@@ -198,7 +198,7 @@ export default function RolesPage() {
       if (data.success) {
         setRoles(data.data || []);
       } else {
-        setError(data.error || "Failed to fetch roles");
+        setError(getApiErrorMessage(data.error) || "Failed to fetch roles");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
@@ -352,7 +352,7 @@ export default function RolesPage() {
         fetchRoles();
       } else {
         setDialogError(
-          data.error || `Failed to ${isEditing ? "update" : "create"} role`
+          getApiErrorMessage(data.error) || `Failed to ${isEditing ? "update" : "create"} role`
         );
       }
     } catch (err) {
@@ -388,7 +388,7 @@ export default function RolesPage() {
           variant: "destructive",
           title: "Failed to delete role",
           description:
-            data.error || "An error occurred while deleting the role.",
+            getApiErrorMessage(data.error) || "An error occurred while deleting the role.",
         });
       }
     } catch (err) {

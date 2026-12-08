@@ -72,6 +72,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import type { SystemUser, SystemRole } from "@/lib/clickhouse";
+import { getApiErrorMessage } from "@/lib/utils";
 import { PaginationControls } from "@/components/monitoring";
 
 interface UserWithRoles extends SystemUser {
@@ -161,7 +162,7 @@ export default function UsersPage() {
       if (usersData.success) {
         setUsers(usersData.data || []);
       } else {
-        setError(usersData.error || "Failed to fetch users");
+        setError(getApiErrorMessage(usersData.error) || "Failed to fetch users");
         return;
       }
 
@@ -256,7 +257,7 @@ export default function UsersPage() {
         fetchData();
       } else {
         setDialogError(
-          data.error || `Failed to ${isEditing ? "update" : "create"} user`
+          getApiErrorMessage(data.error) || `Failed to ${isEditing ? "update" : "create"} user`
         );
       }
     } catch (err) {
@@ -292,7 +293,7 @@ export default function UsersPage() {
           variant: "destructive",
           title: "Failed to delete user",
           description:
-            data.error || "An error occurred while deleting the user.",
+            getApiErrorMessage(data.error) || "An error occurred while deleting the user.",
         });
       }
     } catch (err) {

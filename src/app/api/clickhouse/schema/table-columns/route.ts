@@ -42,7 +42,7 @@ function isTimeType(type: string): boolean {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<SchemaResponse | { success: false; error: string }>> {
+): Promise<NextResponse<SchemaResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

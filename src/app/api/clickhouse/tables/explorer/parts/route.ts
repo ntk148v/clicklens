@@ -50,7 +50,7 @@ interface PartsResponse {
 
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<PartsResponse | { success: false; error: string }>> {
+): Promise<NextResponse<PartsResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {

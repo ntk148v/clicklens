@@ -42,9 +42,14 @@ export type Permission =
 /**
  * Standard error response for authorization failures
  */
-interface AuthErrorResponse {
+export interface AuthErrorResponse {
   success: false;
-  error: string;
+  error: {
+    code: number;
+    type: string;
+    message: string;
+    userMessage: string;
+  };
 }
 
 /**
@@ -60,14 +65,30 @@ export async function checkPermission(
   } catch {
     console.error("Authorization check failed for session");
     return NextResponse.json<AuthErrorResponse>(
-      { success: false, error: "Authorization check failed" },
+      {
+        success: false,
+        error: {
+          code: 500,
+          type: "INTERNAL_ERROR",
+          message: "Authorization check failed",
+          userMessage: "Could not check your permissions. Try again later.",
+        },
+      },
       { status: 500 },
     );
   }
 
   if (!permissions) {
     return NextResponse.json<AuthErrorResponse>(
-      { success: false, error: "Not authenticated" },
+      {
+        success: false,
+        error: {
+          code: 401,
+          type: "AUTH_REQUIRED",
+          message: "Not authenticated",
+          userMessage: "Sign in to continue.",
+        },
+      },
       { status: 401 },
     );
   }
@@ -79,7 +100,12 @@ export async function checkPermission(
   return NextResponse.json<AuthErrorResponse>(
     {
       success: false,
-      error: `Permission denied: ${permission} required`,
+      error: {
+        code: 403,
+        type: "PERMISSION_DENIED",
+        message: `Permission denied: ${permission} required`,
+        userMessage: "You do not have permission to perform this action.",
+      },
     },
     { status: 403 },
   );

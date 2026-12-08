@@ -1,15 +1,13 @@
 /**
  * ClickHouse Client Factory
  * Creates or retrieves a cached ClickHouse client using @clickhouse/client (HTTP interface).
- * Clients are cached by (host, port, username, database) to enable HTTP keep-alive reuse.
+ * Clients are cached by (host, port, secure, verifySsl, username, password hash, database, settings)
+ * to enable HTTP keep-alive reuse.
  */
 
 import { createHash } from "crypto";
 import { type ClickHouseConfig } from "./config";
-import {
-  type ClickHouseClient,
-  type ClickHouseQueryResult,
-} from "./clients/types";
+import { type ClickHouseClient } from "./clients/types";
 import { ClickHouseClientImpl } from "./clients/client";
 
 // Re-export types
@@ -54,6 +52,18 @@ function buildCacheKey(config: ClickHouseConfig): string {
   return `${config.host}:${config.port}:${config.secure}:${config.verifySsl}:${config.username}:${passwordHash}:${config.database || "default"}:${settingsKey}`;
 }
 
+/** Close a client in the background. Close errors must never escape. */
+function closeQuietly(client: ClickHouseClient): void {
+  try {
+    const { close } = client as ClickHouseClientImpl & {
+      close?: () => Promise<void> | void;
+    };
+    void Promise.resolve(close?.call(client)).catch(() => {});
+  } catch {
+    // Ignore synchronous close errors
+  }
+}
+
 function evictStaleClients(): void {
   const now = Date.now();
   const keysToDelete: string[] = [];
@@ -73,9 +83,7 @@ function evictStaleClients(): void {
     const entry = clientCache.get(key);
     if (entry) {
       // Close underlying connection if possible
-      (
-        entry.client as ClickHouseClientImpl & { close?: () => void }
-      )?.close?.();
+      closeQuietly(entry.client);
       clientCache.delete(key);
     }
   }
@@ -88,9 +96,7 @@ function evictStaleClients(): void {
     const toEvict = sorted.slice(0, sorted.length - MAX_CACHED_CLIENTS);
 
     for (const [key, entry] of toEvict) {
-      (
-        entry.client as ClickHouseClientImpl & { close?: () => void }
-      )?.close?.();
+      closeQuietly(entry.client);
       clientCache.delete(key);
     }
   }
@@ -98,7 +104,7 @@ function evictStaleClients(): void {
 
 /**
  * Create or retrieve a cached ClickHouse client.
- * Clients with the same (host, port, username, database, settings) reuse HTTP connections.
+ * Clients with the same connection config (see buildCacheKey) reuse HTTP connections.
  */
 export function createClient(config: ClickHouseConfig): ClickHouseClient {
   const resolvedConfig = config;
@@ -141,9 +147,7 @@ export function createUncachedClient(
 export function clearClientCache(): void {
   // Close all connections before clearing
   for (const [, entry] of clientCache) {
-    (
-      entry.client as ClickHouseClientImpl & { close?: () => void }
-    )?.close?.();
+    closeQuietly(entry.client);
   }
   clientCache.clear();
 
@@ -174,45 +178,4 @@ export function getClientCacheStats(): {
     maxSize: MAX_CACHED_CLIENTS,
     oldestEntryAge: oldestAge,
   };
-}
-
-/**
- * Execute a query with timeout enforcement.
- * Uses AbortController to cancel the query if it exceeds the timeout.
- *
- * @param client - ClickHouse client instance
- * @param query - SQL query to execute
- * @param timeoutSeconds - Timeout in seconds (default: 60, max: 300)
- * @returns Query result
- * @throws Error if timeout is exceeded or query fails
- */
-export async function queryWithTimeout<T = Record<string, unknown>>(
-  client: ClickHouseClient,
-  query: string,
-  timeoutSeconds: number = 60,
-): Promise<ClickHouseQueryResult<T>> {
-  const maxTimeout = 300; // 5 minutes
-  const effectiveTimeout = Math.min(timeoutSeconds, maxTimeout);
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), effectiveTimeout * 1000);
-
-  try {
-    const result = await client.query<T>(query, {
-      timeout: effectiveTimeout * 1000,
-      clickhouse_settings: {
-        max_execution_time: effectiveTimeout,
-      },
-    });
-    return result;
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error(
-        `Query timeout after ${effectiveTimeout} seconds. Consider optimizing your query or increasing the timeout.`,
-      );
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeoutId);
-  }
 }

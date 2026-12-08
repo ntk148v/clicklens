@@ -6,6 +6,7 @@ import { fetchApi } from "@/lib/api/client";
 import { QueryCancellationManager } from "@/lib/clickhouse/cancellation";
 import { parseNDJSONStream } from "@/lib/streams/ndjson-parser";
 import type { DiscoverRow } from "@/lib/types/discover";
+import { getApiErrorMessage } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 
 export interface FetchDataParams {
@@ -120,7 +121,7 @@ export function useDiscoverFetch(options: UseDiscoverFetchOptions): UseDiscoverF
           let msg = res.statusText;
           try {
             const err = await res.json();
-            msg = err.error || msg;
+            msg = getApiErrorMessage(err.error) || msg;
           } catch {
             // Use status text if JSON parsing fails
           }
