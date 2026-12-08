@@ -1,9 +1,10 @@
-import { Page, expect } from "@playwright/test";
+import { Page, expect, test } from "@playwright/test";
 
 /**
  * Login to the application with test credentials
  */
 export const login = async (page: Page) => {
+  await page.setExtraHTTPHeaders({ "user-agent": `ClickLens-E2E/${test.info().testId}` });
   // Ensure animations are disabled if not already
   await disableAnimations(page);
 
@@ -39,7 +40,24 @@ export const login = async (page: Page) => {
   await expect(page.locator("nav").first()).toBeVisible();
 
   // Wait for at least one navigation link to ensure full hydration
-  await expect(page.locator("a[href='/sql']")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("nav").first().locator("a[href='/sql']")).toBeVisible({ timeout: 10000 });
+};
+
+/** Open a table that exists in every ClickHouse installation. */
+export const openSystemTables = async (page: Page) => {
+  await login(page);
+  await page.goto("/discover");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Select database").click();
+  const tablesResponse = page.waitForResponse((response) =>
+    response.url().includes("/api/clickhouse/tables?") &&
+    new URL(response.url()).searchParams.get("database") === "system",
+  );
+  await page.getByRole("option", { name: "system", exact: true }).click();
+  await tablesResponse;
+  await page.getByLabel("Select table").click();
+  await page.getByRole("option", { name: /^tables\s*\(/ }).first().click();
+  await expect(page.locator("table")).toBeVisible();
 };
 
 /**

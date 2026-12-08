@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth, checkPermission } from "@/lib/auth";
+import { getClientIdentifier } from "@/lib/auth/rate-limit";
 import { createClient, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { getTableEngine } from "@/lib/clickhouse/schema";
@@ -76,9 +77,7 @@ export async function GET(request: Request) {
 
     // Rate limiting check
     const rateLimiter = getGlobalRateLimiter();
-    const clientIp = request.headers.get('x-forwarded-for') || 
-                     request.headers.get('x-real-ip') || 
-                     'unknown';
+    const clientIp = getClientIdentifier(request);
     const rateLimitResult = await rateLimiter.check(clientIp);
     
     if (!rateLimitResult.allowed) {
@@ -125,6 +124,23 @@ export async function GET(request: Request) {
     const offset = parseInt(searchParams.get("offset") || "0", 10) || 0;
     const mode = searchParams.get("mode") || "data";
     const filter = searchParams.get("filter") || "";
+
+    // Validate the filter once, before the mode branch, so every mode
+    // (data, histogram, ...) gets the same protection against injection.
+    if (filter && filter.trim()) {
+      // Use comprehensive SQL validation to prevent injection attacks
+      const validationResult = validateFilter(filter);
+      if (!validationResult.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Invalid filter: ${validationResult.error}`,
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     const minTime = searchParams.get("minTime");
     const maxTime = searchParams.get("maxTime");
     const columnsParam = searchParams.get("columns");
@@ -229,9 +245,11 @@ export async function GET(request: Request) {
       // Check cache for histogram query
       if (cacheEnabled) {
         const cacheKey = queryCache.generateDiscoverKey({
+          username: config.username,
           database,
           table,
           filter,
+          timeColumn,
           timeRange: { minTime: minTime || undefined, maxTime: maxTime || undefined },
           columns,
           groupBy: groupByParam || undefined,
@@ -254,9 +272,11 @@ export async function GET(request: Request) {
       // Store histogram result in cache
       if (cacheEnabled) {
         const cacheKey = queryCache.generateDiscoverKey({
+          username: config.username,
           database,
           table,
           filter,
+          timeColumn,
           timeRange: { minTime: minTime || undefined, maxTime: maxTime || undefined },
           columns,
           groupBy: groupByParam || undefined,
@@ -297,17 +317,6 @@ export async function GET(request: Request) {
     const baseWhere: string[] = [];
 
     if (filter && filter.trim()) {
-      // Use comprehensive SQL validation to prevent injection attacks
-      const validationResult = validateFilter(filter);
-      if (!validationResult.valid) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Invalid filter: ${validationResult.error}`,
-          },
-          { status: 400 },
-        );
-      }
       baseWhere.push(`(${filter})`);
     }
 

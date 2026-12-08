@@ -127,7 +127,7 @@ test.describe("Monitoring - Settings", () => {
   });
 
   test("should load settings page", async ({ page }) => {
-    await expect(page).toHaveURL("/settings");
+    await expect(page).toHaveURL("/settings/session");
     await page.waitForLoadState("networkidle");
   });
 
@@ -170,11 +170,8 @@ test.describe("Monitoring - Logging", () => {
     await page.waitForLoadState("networkidle");
   });
 
-  test("should display log entries", async ({ page }) => {
-    await page.waitForLoadState("networkidle");
-
-    // Look for log table or list
-    await expect(page.locator("body")).toBeVisible();
+  test("should display the server log table", async ({ page }) => {
+    await expect(page.getByRole("columnheader", { name: "Message" })).toBeVisible();
   });
 
   test("should have log type tabs", async ({ page }) => {

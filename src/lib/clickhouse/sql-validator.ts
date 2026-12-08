@@ -130,33 +130,55 @@ export function validateFilter(filter: string): ValidationResult {
     return { valid: true };
   }
 
-  // Use the same validation as SQL but be more permissive for filters
-  const result = validateSQL(trimmedFilter);
-
-  // Allow certain keywords that are safe in WHERE clauses
-  const allowedInFilter = ['AND', 'OR', 'NOT', 'IN', 'LIKE', 'BETWEEN', 'IS', 'NULL'];
-  if (!result.valid && result.error) {
-    const errorUpper = result.error.toUpperCase();
-    for (const allowed of allowedInFilter) {
-      if (errorUpper.includes(allowed)) {
-        // If the error is about an allowed keyword, it might be a false positive
-        // Do additional checks
-        const dangerousKeywords = DANGEROUS_KEYWORDS.filter(
-          (k) => !allowedInFilter.includes(k)
-        );
-        const hasDangerousKeyword = dangerousKeywords.some((keyword) => {
-          const regex = new RegExp(`\\b${keyword}\\b`, 'i');
-          return regex.test(trimmedFilter);
-        });
-
-        if (!hasDangerousKeyword) {
-          return { valid: true };
+  // One left-to-right scan (single, backtick and double quotes): whichever quote opens first consumes its own
+  // body. Literal and identifier contents are data, not SQL, so they are
+  // replaced with a placeholder before the pattern and keyword checks.
+  // An unterminated quote is rejected - fail closed.
+  // Outside quotes, anything that ClickHouse may lex as a string, identifier
+  // or comment opener the scanner does not model is rejected - fail closed:
+  // `$` (heredoc $tag$...$tag$), `\`, non-ASCII (Unicode quotes), and
+  // comments (`--`, `/*`, `#`).
+  let masked = '';
+  let i = 0;
+  while (i < trimmedFilter.length) {
+    const ch = trimmedFilter[i];
+    if (ch !== "'" && ch !== '`' && ch !== '"') {
+      if (ch === '$' || ch === '\\' || ch > '\x7f') {
+        return { valid: false, error: `Unsupported character in filter: ${ch}` };
+      }
+      const pair = trimmedFilter.slice(i, i + 2);
+      if (ch === '#' || pair === '--' || pair === '/*') {
+        return { valid: false, error: 'Comments are not allowed in filter' };
+      }
+      masked += ch;
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    let closed = false;
+    while (j < trimmedFilter.length) {
+      const c = trimmedFilter[j];
+      if (c === '\\') {
+        j += 2;
+      } else if (c === ch) {
+        if (trimmedFilter[j + 1] === ch) {
+          j += 2;
+        } else {
+          closed = true;
+          break;
         }
+      } else {
+        j++;
       }
     }
+    if (!closed) {
+      return { valid: false, error: 'Unterminated quote' };
+    }
+    masked += ch === "'" ? "'x'" : '_id';
+    i = j + 1;
   }
 
-  return result;
+  return validateSQL(masked);
 }
 
 export function sanitizeColumnName(column: string): string {

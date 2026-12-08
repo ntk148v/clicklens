@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     // Only cache non-incremental (full) requests.
     // Incremental updates (minTime present) must always be fresh.
     const isIncremental = !!minTime;
-    const cacheKey = `dashboard:${cacheScope}:${timeRange}:${from ?? "_"}:${to ?? "_"}`;
+    const cacheKey = `dashboard:${cacheScope}:${config.username}:${timeRange}:${from ?? "_"}:${to ?? "_"}`;
 
     if (!isIncremental) {
       const cached = await monitoringCache.get(cacheKey);

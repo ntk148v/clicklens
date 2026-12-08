@@ -100,77 +100,47 @@ describe("Rate Limiter", () => {
     let originalProxyEnv: string | undefined;
 
     beforeEach(() => {
-      originalProxyEnv = process.env.TRUSTED_PROXY_IPS;
+      originalProxyEnv = process.env.TRUST_PROXY_HEADERS;
     });
 
     afterEach(() => {
       if (originalProxyEnv !== undefined) {
-        process.env.TRUSTED_PROXY_IPS = originalProxyEnv;
+        process.env.TRUST_PROXY_HEADERS = originalProxyEnv;
       } else {
-        delete process.env.TRUSTED_PROXY_IPS;
+        delete process.env.TRUST_PROXY_HEADERS;
       }
     });
 
-    test("extracts IP from x-forwarded-for header when connection is from trusted proxy", () => {
-      process.env.TRUSTED_PROXY_IPS = "10.0.0.1";
-      const request = new Request("http://localhost", {
-        headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
-      });
-      expect(getClientIdentifier(request, "10.0.0.1")).toBe("1.2.3.4");
+    function reqWith(headers: Record<string, string>) {
+      return new Request("http://localhost", { headers });
+    }
+
+    test("ignores forwarded headers unless TRUST_PROXY_HEADERS is true", () => {
+      delete process.env.TRUST_PROXY_HEADERS;
+      expect(
+        getClientIdentifier(reqWith({ "x-forwarded-for": "1.2.3.4" })),
+      ).toStartWith("fallback:");
     });
 
-    test("extracts IP from x-real-ip header when connection is from trusted proxy", () => {
-      process.env.TRUSTED_PROXY_IPS = "10.0.0.1";
-      const request = new Request("http://localhost", {
-        headers: { "x-real-ip": "9.8.7.6" },
-      });
-      expect(getClientIdentifier(request, "10.0.0.1")).toBe("9.8.7.6");
+    test("uses the first x-forwarded-for entry when TRUST_PROXY_HEADERS is true", () => {
+      process.env.TRUST_PROXY_HEADERS = "true";
+      expect(
+        getClientIdentifier(
+          reqWith({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }),
+        ),
+      ).toBe("1.2.3.4");
     });
 
-    test("returns connection IP when not from trusted proxy even with headers", () => {
-      process.env.TRUSTED_PROXY_IPS = "10.0.0.1";
-      const request = new Request("http://localhost", {
-        headers: { "x-forwarded-for": "1.1.1.1" },
-      });
-      expect(getClientIdentifier(request, "192.168.1.1")).toBe("192.168.1.1");
+    test("uses x-real-ip when TRUST_PROXY_HEADERS is true and no x-forwarded-for", () => {
+      process.env.TRUST_PROXY_HEADERS = "true";
+      expect(getClientIdentifier(reqWith({ "x-real-ip": "9.8.7.6" }))).toBe(
+        "9.8.7.6",
+      );
     });
 
-    test("returns fallback when no connection IP and no trusted proxy", () => {
-      delete process.env.TRUSTED_PROXY_IPS;
-      const request = new Request("http://localhost", {
-        headers: { "x-forwarded-for": "1.1.1.1" },
-      });
-      expect(getClientIdentifier(request)).toContain("fallback:");
-    });
-
-    test("prefers x-forwarded-for over x-real-ip when from trusted proxy", () => {
-      process.env.TRUSTED_PROXY_IPS = "10.0.0.1";
-      const request = new Request("http://localhost", {
-        headers: {
-          "x-forwarded-for": "1.1.1.1",
-          "x-real-ip": "2.2.2.2",
-        },
-      });
-      expect(getClientIdentifier(request, "10.0.0.1")).toBe("1.1.1.1");
-    });
-
-    test("ignores forwarded headers when connection IP is not trusted", () => {
-      process.env.TRUSTED_PROXY_IPS = "10.0.0.1,10.0.0.2";
-      const request = new Request("http://localhost", {
-        headers: {
-          "x-forwarded-for": "1.1.1.1",
-          "x-real-ip": "2.2.2.2",
-        },
-      });
-      expect(getClientIdentifier(request, "192.168.1.1")).toBe("192.168.1.1");
-    });
-
-    test("supports multiple trusted proxies", () => {
-      process.env.TRUSTED_PROXY_IPS = "10.0.0.1,10.0.0.2,10.0.0.3";
-      const request = new Request("http://localhost", {
-        headers: { "x-forwarded-for": "1.2.3.4" },
-      });
-      expect(getClientIdentifier(request, "10.0.0.2")).toBe("1.2.3.4");
+    test("falls back to a hash when trusted but no forwarded headers exist", () => {
+      process.env.TRUST_PROXY_HEADERS = "true";
+      expect(getClientIdentifier(reqWith({}))).toStartWith("fallback:");
     });
   });
 });

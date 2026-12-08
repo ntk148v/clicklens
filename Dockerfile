@@ -1,5 +1,5 @@
 # ---- Base ----
-FROM oven/bun:1.3.6 AS base
+FROM oven/bun:1.4.4 AS base
 WORKDIR /app
 
 # ---- Install Dependencies ----
@@ -24,7 +24,7 @@ RUN test -n "$APP_VERSION" && \
     NEXT_PUBLIC_APP_VERSION="$APP_VERSION" bun run build
 
 # ---- Final Image ----
-FROM oven/bun:1.3.6-slim AS runner
+FROM oven/bun:1.4.4-slim AS runner
 WORKDIR /app
 # Copy standalone build and static assets
 COPY --from=builder /app/.next/standalone ./
@@ -33,5 +33,5 @@ COPY --from=builder /app/public ./public
 ENV NODE_ENV=production
 USER bun
 EXPOSE 3000
-# Run Next.js using Bun’s runtime entrypoint
+# Run the standalone Next.js server with Bun
 CMD ["bun", "server.js"]

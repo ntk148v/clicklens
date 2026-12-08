@@ -1,5 +1,5 @@
 // ClickHouse client library
-export { createClient } from "./client";
+export { createClient, createUncachedClient } from "./client";
 export type {
   ClickHouseQueryResult,
   ClickHouseClient,

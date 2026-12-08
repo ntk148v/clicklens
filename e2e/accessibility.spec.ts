@@ -37,6 +37,7 @@ test.describe("Accessibility", () => {
     // Clear session first
     await page.context().clearCookies();
     await page.goto("/login");
+    await expect(page.getByLabel("Username")).toBeVisible();
 
     // Focus should be manageable via keyboard
     await page.keyboard.press("Tab");

@@ -10,7 +10,12 @@ import { getUserConfig } from "@/lib/clickhouse";
 import type { ClickHouseConfig } from "@/lib/clickhouse";
 
 // Re-export authorization utilities
-export { checkPermission, type Permission } from "./authorization";
+export {
+  checkPermission,
+  getGlobalAccess,
+  getUserPermissions,
+  type Permission,
+} from "./authorization";
 
 import { getSessionUser } from "./storage";
 

@@ -46,7 +46,7 @@ export async function GET(
 
     const cacheScope = config.clusterId ?? "legacy";
     // Cache key includes cluster, category and type for proper cache isolation
-    const cacheKey = `metrics:${cacheScope}:${category ?? "_all"}:${type ?? "_all"}`;
+    const cacheKey = `metrics:${cacheScope}:${config.username}:${category ?? "_all"}:${type ?? "_all"}`;
     const cached = await monitoringCache.get(cacheKey);
     if (cached) {
       const resp = NextResponse.json({
@@ -55,7 +55,7 @@ export async function GET(
       } as MonitoringApiResponse<MetricsResponse>);
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=10, stale-while-revalidate=30",
+        "private, no-store",
       );
       return resp;
     }
@@ -99,7 +99,7 @@ export async function GET(
     });
     resp.headers.set(
       "Cache-Control",
-      "public, s-maxage=10, stale-while-revalidate=30",
+      "private, no-store",
     );
     return resp;
   } catch (error) {

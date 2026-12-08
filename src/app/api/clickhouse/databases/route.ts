@@ -16,7 +16,7 @@ import {
 } from "@/lib/clickhouse";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
 import {
-  hasGlobalAccessViaShowGrants,
+  getGlobalGrantsViaShowGrants,
   probeUserDatabaseAccess,
 } from "@/lib/clickhouse/grants";
 import { getDatabasesWithRbacQuery, ALL_DATABASES_QUERY } from "@/lib/clickhouse/queries/databases";
@@ -85,7 +85,7 @@ export async function GET(): Promise<NextResponse<DatabasesResponse>> {
       const resp = NextResponse.json({ success: true, data: cachedData });
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=30, stale-while-revalidate=60",
+        "private, no-store",
       );
       return resp;
     }
@@ -126,12 +126,12 @@ export async function GET(): Promise<NextResponse<DatabasesResponse>> {
         (resultData.length === 1 && resultData[0]?.name === "default")
       ) {
         // Let's at least check SHOW GRANTS logic for global access
-        const hasGlobalFallback = await hasGlobalAccessViaShowGrants(
+        const globalGrants = await getGlobalGrantsViaShowGrants(
           lensConfig,
           session.user.username,
         );
 
-        if (hasGlobalFallback) {
+        if (globalGrants.select || globalGrants.all) {
           const allDbsResult = await client.query(
             ALL_DATABASES_QUERY,
           );
@@ -167,7 +167,7 @@ export async function GET(): Promise<NextResponse<DatabasesResponse>> {
       });
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=30, stale-while-revalidate=60",
+        "private, no-store",
       );
       return resp;
     } catch (error) {

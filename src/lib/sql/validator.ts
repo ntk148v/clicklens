@@ -1,3 +1,6 @@
+// NOTE: ClickHouse source privileges (URL, REMOTE, S3, and others) are the real
+// control; this blocklist is defense in depth on top of them.
+
 const STRIP_COMMENTS_REGEX =
   /(?:\/\*[\s\S]*?\*\/|--[^\n]*\n?|\s+)/g;
 
@@ -26,6 +29,18 @@ const DANGEROUS_TABLE_FUNCTIONS = [
   "jdbc",
   "odbc",
   "hdfs",
+  "hdfsCluster",
+  "urlCluster",
+  "executable",
+  "mongodb",
+  "sqlite",
+  "redis",
+  "azureBlobStorage",
+  "azureBlobStorageCluster",
+  "iceberg",
+  "icebergS3",
+  "deltaLake",
+  "hudi",
   "input",
   "generateRandom",
   "numbers",
@@ -42,7 +57,10 @@ export type SqlValidationResult =
   | { valid: false; reason: string };
 
 export function validateSqlStatement(sql: string): SqlValidationResult {
-  const stripped = sql.replace(STRIP_COMMENTS_REGEX, " ").trim();
+  const stripped = sql
+    .replace(STRIP_COMMENTS_REGEX, " ")
+    .replace(/[`"]/g, "")
+    .trim();
   if (!stripped) {
     return { valid: false, reason: "Empty SQL statement" };
   }

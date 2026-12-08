@@ -233,6 +233,87 @@ describe('validateFilter', () => {
     const result = validateFilter('column = value; DROP TABLE');
     expect(result.valid).toBe(false);
   });
+
+  describe('string literals and quoted identifiers', () => {
+    const accepted = [
+      "x LIKE '%ab%'",
+      "x LIKE '%25%'",
+      "msg = 'a--b'",
+      "name = 'file'",
+      "name = 'DROP TABLE t'",
+      "name = 'it''s'",
+      "name = 'it\\'s -- ok'",
+      '`a.b` = 1',
+      "`a'` = 1",
+      '"a.b" = 1',
+      '"it""s" = 1',
+      'a IN (1,2)',
+      'NOT b',
+    ];
+    for (const f of accepted) {
+      it(`accepts ${f}`, () => {
+        expect(validateFilter(f).valid).toBe(true);
+      });
+    }
+
+    const rejected = [
+      'a=1 -- x',
+      'a=1 /* x */',
+      'a=1; DROP TABLE t',
+      "a='x'; DROP TABLE t",
+      "a='x' -- y",
+      "a='x' AND DROP",
+      'a=1 AND INSERT',
+      'a=1 AND SYSTEM',
+      "a='it\\' -- x",
+      "`a'` OR 1=1 ; DROP TABLE t -- `b'",
+      "`a'` = 1 ; DROP TABLE t ; SELECT '`",
+      "a = 'x",
+      '`abc',
+      `"a'" = 1 ; DROP TABLE t -- '"`,
+      `"a'" = 1 OR 1=1 ; DROP TABLE t ; SELECT '"`,
+      '"a`" = 1 ; DROP TABLE t -- `"',
+      '"abc = 1',
+    ];
+    for (const f of rejected) {
+      it(`rejects ${f}`, () => {
+        expect(validateFilter(f).valid).toBe(false);
+      });
+    }
+  });
+
+  describe('lexer constructs the scanner does not model', () => {
+    const accepted = [
+      "name = 'café'",
+      "name = '#1 costs $5 /* x */'",
+      '"$col" = 1',
+      '`a#b` = 1',
+    ];
+    for (const f of accepted) {
+      it(`accepts ${f}`, () => {
+        expect(validateFilter(f).valid).toBe(true);
+      });
+    }
+
+    const rejected: Array<[string, string]> = [
+      ["$x$ ' $x$ ; DROP TABLE t ; SELECT $x$ ' $x$", 'Unsupported character in filter: $'],
+      ['$x$ " $x$ ; DROP TABLE t ; SELECT $x$ " $x$', 'Unsupported character in filter: $'],
+      ['$x$ ` $x$ ; DROP TABLE t ; SELECT $x$ ` $x$', 'Unsupported character in filter: $'],
+      ['a = $1', 'Unsupported character in filter: $'],
+      ["x=1 /* ' */ ; DROP TABLE t -- '", 'Comments are not allowed in filter'],
+      ["x=1 # '\n; DROP TABLE t; SELECT 1 # '", 'Comments are not allowed in filter'],
+      ["x=1 #! '\n; DROP TABLE t; SELECT 1 #! '", 'Comments are not allowed in filter'],
+      ["x = \\' ; DROP TABLE t ; SELECT '", 'Unsupported character in filter: \\'],
+      ["‘ ' ’ ; DROP TABLE t ; SELECT ‘ ' ’", 'Unsupported character in filter: ‘'],
+      ['“ " ” ; DROP TABLE t ; SELECT “ " ”', 'Unsupported character in filter: “'],
+      ['a = 1', 'Unsupported character in filter:  '],
+    ];
+    for (const [f, error] of rejected) {
+      it(`rejects ${JSON.stringify(f)}`, () => {
+        expect(validateFilter(f)).toEqual({ valid: false, error });
+      });
+    }
+  });
 });
 
 describe('sanitizeColumnName', () => {

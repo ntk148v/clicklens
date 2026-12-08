@@ -146,7 +146,7 @@ export async function* fetchChunks({
 
   // Execute chunks in parallel (max 3 concurrent)
   const MAX_CONCURRENT_CHUNKS = 3;
-  const chunkPromises: Promise<{ rows: DiscoverRow[]; windowIndex: number }>[] = [];
+  const chunkPromises: Promise<{ rows: DiscoverRow[]; windowIndex: number; error?: string }>[] = [];
 
   for (let i = 0; i < windows.length && rowsFetched < limit; i++) {
     const window = windows[i];
@@ -187,7 +187,7 @@ export async function* fetchChunks({
       }))
       .catch((e) => {
         console.error("Chunk query error", e);
-        return { rows: [], windowIndex: i };
+        return { rows: [], windowIndex: i, error: String(e) };
       });
 
     chunkPromises.push(promise);
@@ -196,6 +196,10 @@ export async function* fetchChunks({
       const results = await Promise.all(chunkPromises);
 
       for (const result of results) {
+        if (result.error) {
+          yield JSON.stringify({ error: result.error }) + "\n";
+          return;
+        }
         for (const row of result.rows) {
           yield JSON.stringify(row) + "\n";
           rowsFetched++;

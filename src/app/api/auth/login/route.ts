@@ -5,7 +5,7 @@
  * Connection details (host, port, protocol) come from environment.
  * Only username/password are provided by the user.
  *
- * Rate limited to 5 attempts per IP per minute to prevent brute-force attacks.
+ * Rate limited to 5 attempts per client per minute.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -17,12 +17,11 @@ import { createSession, destroySession } from "@/lib/auth/storage";
 import { generateCsrfToken } from "@/lib/auth/csrf";
 import {
   getUserConfig,
-  buildConnectionUrl,
+  createUncachedClient,
   isLensUserConfigured,
   isClusterConfigured,
   getDefaultClusterId,
 } from "@/lib/clickhouse";
-import https from "https";
 
 export interface LoginRequest {
   username: string;
@@ -45,7 +44,7 @@ export async function POST(
   try {
     // Rate limiting check - 5 attempts per minute per IP
     const clientIp = getClientIdentifier(request);
-    const rateLimit = await checkRateLimit(clientIp, {
+    const rateLimit = await checkRateLimit(`login:ip:${clientIp}`, {
       maxRequests: 5,
       windowMs: 60000,
     });
@@ -128,43 +127,30 @@ export async function POST(
       );
     }
 
-    // Build connection URL and test connection
-    const baseUrl = buildConnectionUrl(config);
-    const url = `${baseUrl}/?query=${encodeURIComponent("SELECT version()")}`;
-
-    // Configure fetch options for SSL
-    const fetchOptions: RequestInit = {};
-    if (config.secure && !config.verifySsl) {
-      console.warn(
-        "\x1b[33m%s\x1b[0m",
-        "[Security Warning] SSL verification disabled for ClickHouse connection (CLICKHOUSE_VERIFY=false)",
-      );
-      // @ts-expect-error - Node.js specific option
-      fetchOptions.agent = new https.Agent({ rejectUnauthorized: false });
-    }
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "X-ClickHouse-User": config.username,
-        "X-ClickHouse-Key": config.password,
-      },
-      ...fetchOptions,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("ClickHouse authentication failed:", errorText);
+    // Test the credentials through the ClickHouse client (honors TLS options)
+    let version: string;
+    const client = createUncachedClient(config, { requestTimeoutMs: 10_000 });
+    try {
+      version = (await client.version()).trim();
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === "516") {
+        console.error("ClickHouse authentication failed");
+        return NextResponse.json(
+          { success: false, error: "Invalid credentials" },
+          { status: 401 },
+        );
+      }
+      console.error("ClickHouse connection failed:", error);
       return NextResponse.json(
         {
           success: false,
-          error: "Invalid credentials",
+          error: "Connection failed. Please verify the server is reachable.",
         },
-        { status: 401 },
+        { status: 503 },
       );
+    } finally {
+      await client.close().catch(() => {});
     }
-
-    const version = (await response.text()).trim();
 
     // Store only user credentials in session
     const cookieStore = await cookies();

@@ -161,6 +161,7 @@ test.describe("SQL Console", () => {
     const editor = page.locator(".cm-content");
     await editor.click();
     await page.waitForTimeout(200);
+    await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("SELECT number FROM system.numbers LIMIT 5", {
       delay: 50,
     });

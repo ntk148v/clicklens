@@ -4,7 +4,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { getSession , getSessionLensConfig } from "@/lib/auth";
+import { checkPermission, getSession, getSessionLensConfig } from "@/lib/auth";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { getRunningQueriesQuery } from "@/lib/clickhouse/monitoring/queries";
@@ -33,7 +33,7 @@ interface RunningQueriesResponse {
   };
 }
 
-export async function GET(): Promise<NextResponse<RunningQueriesResponse>> {
+export async function GET(): Promise<NextResponse<RunningQueriesResponse | { success: false; error: string }>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {
@@ -50,6 +50,9 @@ export async function GET(): Promise<NextResponse<RunningQueriesResponse>> {
         { status: 401 }
       );
     }
+
+    const permissionError = await checkPermission("canViewProcesses");
+    if (permissionError) return permissionError;
 
     if (!isLensUserConfigured()) {
       return NextResponse.json(

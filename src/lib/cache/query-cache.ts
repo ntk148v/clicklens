@@ -319,9 +319,11 @@ export class QueryCache {
    * Generate cache key for discover query
    */
   generateDiscoverKey(params: {
+    username: string;
     database: string;
     table: string;
     filter?: string;
+    timeColumn?: string;
     timeRange?: { minTime?: string; maxTime?: string };
     columns?: string[];
     groupBy?: string;
@@ -332,9 +334,11 @@ export class QueryCache {
     clusterId?: string;
   }): string {
     const queryParams: QueryParams = {
+      username: params.username,
       database: params.database,
       table: params.table,
       filter: params.filter,
+      timeColumn: params.timeColumn,
       columns: params.columns,
       groupBy: params.groupBy,
       orderBy: params.orderBy,

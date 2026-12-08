@@ -5,7 +5,8 @@
  * Supports cluster-aware queries when a cluster is detected.
  * Query params:
  *   - timeRange: number (minutes, default 60)
- *   - cluster: string (optional, auto-detects if not provided)
+ *   (the cluster is always auto-detected from system.clusters; the legacy
+ *   `cluster` query parameter is ignored)
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -182,18 +183,14 @@ export async function GET(
     // Get params
     const searchParams = request.nextUrl.searchParams;
     const timeRange = parseInt(searchParams.get("timeRange") || "60", 10);
-    let clusterName = searchParams.get("cluster") || undefined;
 
     const client = createClient(config);
 
-    // Auto-detect cluster if not specified
-    if (!clusterName) {
-      clusterName = await getClusterName(client, config.clusterId);
-    }
+    const clusterName = await getClusterName(client, config.clusterId);
 
     // Cache check: key includes timeRange and cluster scope for overview data
     const cacheScope = config.clusterId ?? "legacy";
-    const cacheKey = `overview:${timeRange}:${cacheScope}`;
+    const cacheKey = `overview:${timeRange}:${cacheScope}:${config.username}`;
     const cached = await monitoringCache.get(cacheKey);
     if (cached) {
       const resp = NextResponse.json({
@@ -202,7 +199,7 @@ export async function GET(
       } as MonitoringApiResponse<DashboardOverview>);
       resp.headers.set(
         "Cache-Control",
-        "public, s-maxage=10, stale-while-revalidate=30",
+        "private, no-store",
       );
       return resp;
     }
@@ -366,7 +363,7 @@ export async function GET(
     });
     resp.headers.set(
       "Cache-Control",
-      "public, s-maxage=10, stale-while-revalidate=30",
+      "private, no-store",
     );
     return resp;
   } catch (error) {

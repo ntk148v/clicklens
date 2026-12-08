@@ -4,6 +4,7 @@
  * Clients are cached by (host, port, username, database) to enable HTTP keep-alive reuse.
  */
 
+import { createHash } from "crypto";
 import { type ClickHouseConfig } from "./config";
 import {
   type ClickHouseClient,
@@ -47,7 +48,10 @@ function buildCacheKey(config: ClickHouseConfig): string {
   const settingsKey = config.settings
     ? JSON.stringify(config.settings)
     : "";
-  return `${config.host}:${config.port}:${config.username}:${config.database || "default"}:${settingsKey}`;
+  const passwordHash = createHash("sha256")
+    .update(config.password ?? "")
+    .digest("hex");
+  return `${config.host}:${config.port}:${config.secure}:${config.verifySsl}:${config.username}:${passwordHash}:${config.database || "default"}:${settingsKey}`;
 }
 
 function evictStaleClients(): void {
@@ -120,6 +124,17 @@ export function createClient(config: ClickHouseConfig): ClickHouseClient {
     createdAt: Date.now(),
   });
   return client;
+}
+
+/**
+ * Create a new, uncached ClickHouse client.
+ * The caller must call close() when done.
+ */
+export function createUncachedClient(
+  config: ClickHouseConfig,
+  options?: { requestTimeoutMs?: number },
+): ClickHouseClientImpl {
+  return new ClickHouseClientImpl(config, options);
 }
 
 /** Clear all cached clients (useful for testing). */
