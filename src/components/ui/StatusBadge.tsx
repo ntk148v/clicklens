@@ -66,13 +66,12 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 font-medium rounded-full uppercase tracking-wider",
+        "inline-flex items-center gap-1.5 font-medium rounded-full",
         config.bgColor,
         config.color,
         sizes.badge,
         className
       )}
-      style={{ fontSize: size === "sm" ? "10px" : "11px" }}
     >
       {showDot && (
         <span

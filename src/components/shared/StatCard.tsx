@@ -36,12 +36,6 @@ export function StatCard({
     critical: "status-critical",
   };
 
-  const statusBgColors = {
-    ok: "bg-status-ok",
-    warning: "bg-status-warning",
-    critical: "bg-status-critical",
-  };
-
   return (
     <Card className={cn("relative overflow-hidden", className)}>
       <CardContent className="p-4">
@@ -79,15 +73,14 @@ export function StatCard({
           {Icon && (
             <div
               className={cn(
-                "p-2 rounded-lg",
-                status ? statusBgColors[status] : "bg-primary/10",
+                "shrink-0",
                 iconClassName
               )}
             >
               <Icon
                 className={cn(
                   "w-5 h-5",
-                  status ? statusColors[status] : "text-primary"
+                  status ? statusColors[status] : "text-muted-foreground"
                 )}
               />
             </div>

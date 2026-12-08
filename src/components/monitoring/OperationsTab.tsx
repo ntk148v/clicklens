@@ -37,7 +37,7 @@ function ProgressBar({
       className={`h-2 w-full bg-muted rounded-full overflow-hidden ${className}`}
     >
       <div
-        className="h-full bg-primary transition-all duration-300"
+        className="h-full bg-primary transition-colors duration-300"
         style={{ width: `${Math.min(100, value)}%` }}
       />
     </div>

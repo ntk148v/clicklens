@@ -30,7 +30,7 @@ export default function RunningQueriesPage() {
   if (authLoading || !permissions?.canViewProcesses) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -52,7 +52,7 @@ export default function RunningQueriesPage() {
         }
       />
 
-      <div className="flex-1 p-4 md:p-6 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-hidden px-4 py-6 md:px-8">
         <RunningTab
           key={`running-${refreshKey}`}
           refreshInterval={refreshIntervalMs}

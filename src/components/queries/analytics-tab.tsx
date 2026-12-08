@@ -6,8 +6,6 @@ import {
   TrendingUp,
   Clock,
   HardDrive,
-  Zap,
-  AlertTriangle,
 } from "lucide-react";
 import {
   Table,
@@ -19,7 +17,6 @@ import {
   TableWrapper,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import {
@@ -87,7 +84,7 @@ export function AnalyticsTab() {
   if (isLoading && !data) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -110,79 +107,36 @@ export function AnalyticsTab() {
   }
 
   return (
-    <div className="space-y-4 p-4 h-full flex flex-col">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Zap className="h-4 w-4 text-blue-500" />
-              Total Queries
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatNumber(data.summary.total_queries)}
-            </div>
-            <p className="text-xs text-muted-foreground">Last 7 days</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Clock className="h-4 w-4 text-yellow-500" />
-              Total Duration
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatDuration(data.summary.total_duration_ms)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <HardDrive className="h-4 w-4 text-green-500" />
-              Data Read
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatBytes(data.summary.total_read_bytes)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Peak Memory</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatBytes(data.summary.total_memory)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-red-500" />
-              Failed
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {formatNumber(data.summary.failed_queries)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="flex h-full min-h-0 flex-col gap-6">
+      <dl className="grid shrink-0 grid-cols-2 gap-x-6 gap-y-5 border-b border-border pb-6 md:grid-cols-5">
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Total Queries</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{formatNumber(data.summary.total_queries)}</dd>
+          <dd className="mt-1 text-xs text-muted-foreground">Last 7 days</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Total Duration</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{formatDuration(data.summary.total_duration_ms)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Data Read</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{formatBytes(data.summary.total_read_bytes)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Peak Memory</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{formatBytes(data.summary.total_memory)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-sm text-muted-foreground">Failed</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums status-critical">{formatNumber(data.summary.failed_queries)}</dd>
+        </div>
+      </dl>
 
       {/* Metric Tabs */}
       <Tabs
         value={metric}
         onValueChange={(v) => setMetric(v as typeof metric)}
-        className="flex-1 flex flex-col overflow-hidden"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <TabsList>
           <TabsTrigger value="duration">
@@ -200,7 +154,7 @@ export function AnalyticsTab() {
         </TabsList>
 
         <div className="mt-4 flex-1 flex flex-col overflow-hidden">
-          <div className="flex flex-col space-y-1.5 p-6 px-0">
+          <div className="pb-4">
             <h3 className="font-semibold leading-none tracking-tight text-sm">
               Top Query Patterns (Last 7 Days)
             </h3>

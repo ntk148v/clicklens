@@ -24,8 +24,8 @@ export function ClusterInfo({ cluster }: ClusterInfoProps) {
   return (
     <TooltipProvider>
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <CardHeader>
+          <CardTitle className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <span className="flex items-center gap-2">
               <Layers className="w-4 h-4 shrink-0" />
               <span className="truncate max-w-[200px] sm:max-w-none">Cluster: {cluster.name}</span>
@@ -42,22 +42,13 @@ export function ClusterInfo({ cluster }: ClusterInfoProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {cluster.nodes.map((node) => (
               <Tooltip key={`${node.hostName}-${node.port}`}>
                 <TooltipTrigger asChild>
                   <div
-                    className={`
-                      flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer
-                      transition-colors hover:bg-muted/50
-                      ${
-                        !node.isActive
-                          ? "border-red-500/50 bg-red-500/5"
-                          : node.errorsCount > 0
-                            ? "border-yellow-500/50 bg-yellow-500/5"
-                            : "border-green-500/50 bg-green-500/5"
-                      }
-                    `}
+                    tabIndex={0}
+                    className="flex min-w-0 items-center gap-2 rounded-md bg-muted px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
                     {node.isActive ? (
                       node.errorsCount > 0 ? (
@@ -68,7 +59,7 @@ export function ClusterInfo({ cluster }: ClusterInfoProps) {
                     ) : (
                       <XCircle className="w-4 h-4 status-critical" />
                     )}
-                    <span className="text-sm font-mono">
+                    <span className="min-w-0 truncate text-sm font-mono">
                       {node.hostName}
                     </span>
                     {node.isLocal && (

@@ -110,6 +110,7 @@ export interface MetricChartProps {
   color?: string;
   height?: number;
   showAxis?: boolean;
+  showLatest?: boolean;
   className?: string;
   loading?: boolean;
 }
@@ -125,6 +126,7 @@ export function MetricChart({
   color = CHART_COLOR,
   height = 120,
   showAxis = false,
+  showLatest = false,
   className,
   loading = false,
 }: MetricChartProps) {
@@ -166,11 +168,18 @@ export function MetricChart({
   );
 
   return (
-    <Card className={cn(className)}>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+    <Card className={cn("gap-2 py-3", className)}>
+      <CardHeader className="px-4 pb-0">
+        <div className="flex items-start justify-between gap-3">
+          <CardTitle className="text-sm font-medium">{title}</CardTitle>
+          {showLatest && !loading && data.length > 0 && Number.isFinite(data[data.length - 1].value) && (
+            <span className="text-right text-sm font-semibold tabular-nums" title="Latest sample">
+              {formatValue(data[data.length - 1].value)}{unit}
+            </span>
+          )}
+        </div>
       </CardHeader>
-      <CardContent className="pl-0 pb-0">
+      <CardContent className="px-2 pb-0">
         {loading ? (
           <div
             className="animate-pulse bg-muted rounded"
@@ -188,10 +197,10 @@ export function MetricChart({
             <AreaChart
               data={data}
               margin={{
-                top: 5,
-                right: 5,
-                left: showAxis ? 35 : 5,
-                bottom: showAxis ? 20 : 5,
+                top: 4,
+                right: 8,
+                left: 0,
+                bottom: 0,
               }}
             >
               <defs>
@@ -221,14 +230,14 @@ export function MetricChart({
               )}
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#1f2937",
+                  backgroundColor: "var(--popover)",
                   border: "1px solid #374151",
                   borderRadius: "6px",
                   fontSize: "12px",
-                  color: "#f9fafb",
+                  color: "var(--popover-foreground)",
                 }}
-                labelStyle={{ color: "#9ca3af" }}
-                itemStyle={{ color: "#f9fafb" }}
+                labelStyle={{ color: "var(--muted-foreground)" }}
+                itemStyle={{ color: "var(--popover-foreground)" }}
                 labelFormatter={fmtTooltipLabel}
                 formatter={(value) => {
                   const numValue = typeof value === "number" ? value : 0;
@@ -387,8 +396,8 @@ export function MultiSeriesChart({
     NODE_COLORS[index % NODE_COLORS.length];
 
   return (
-    <Card className={cn(className)}>
-      <CardHeader className="pb-2">
+    <Card className={cn("gap-2 py-3", className)}>
+      <CardHeader className="px-4 pb-0">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           {/* Legend */}
@@ -410,7 +419,7 @@ export function MultiSeriesChart({
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-2 pb-0">
         {loading ? (
           <div
             className="animate-pulse bg-muted rounded"
@@ -428,10 +437,10 @@ export function MultiSeriesChart({
             <AreaChart
               data={pivotedData}
               margin={{
-                top: 5,
-                right: 5,
-                left: showAxis ? 35 : 5,
-                bottom: showAxis ? 20 : 5,
+                top: 4,
+                right: 8,
+                left: 0,
+                bottom: 0,
               }}
             >
               {showAxis && (
@@ -455,13 +464,13 @@ export function MultiSeriesChart({
               )}
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#1f2937",
+                  backgroundColor: "var(--popover)",
                   border: "1px solid #374151",
                   borderRadius: "6px",
                   fontSize: "12px",
-                  color: "#f9fafb",
+                  color: "var(--popover-foreground)",
                 }}
-                labelStyle={{ color: "#9ca3af" }}
+                labelStyle={{ color: "var(--muted-foreground)" }}
                 labelFormatter={fmtTooltipLabel}
                 formatter={(value, name) => {
                   const numValue = typeof value === "number" ? value : 0;

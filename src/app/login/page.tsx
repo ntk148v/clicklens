@@ -122,10 +122,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <div className="w-16 h-16 flex items-center justify-center mx-auto mb-4">
+    <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      <Card className="w-full max-w-md shadow-stack">
+        <CardHeader className="px-8 pt-8 text-center">
+          <div className="mx-auto w-12 h-12 flex items-center justify-center mb-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={withBasePath("/logo.png")}
@@ -138,7 +138,7 @@ export default function LoginPage() {
             Sign in with your ClickHouse credentials
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-8 pb-8">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="flex items-start gap-2 p-3 rounded-md border text-sm status-critical bg-status-critical border-status-critical">
@@ -180,6 +180,7 @@ export default function LoginPage() {
                   variant="ghost"
                   size="sm"
                   className="absolute right-2 top-1/2 transform -translate-y-1/2 h-8 w-8 p-0"
+                  aria-label={showPassword ? "Hide characters" : "Show characters"}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -222,7 +223,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-4 text-xs text-center text-muted-foreground">
+          <p className="mt-6 text-xs leading-5 text-muted-foreground">
             Your credentials are verified against the ClickHouse server and
             stored securely.
           </p>

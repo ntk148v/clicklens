@@ -266,7 +266,7 @@ export function TableSidebar() {
   return (
     <div className="w-56 border-r flex flex-col bg-muted/30 h-full">
       <div className="flex items-center justify-between px-3 py-2 border-b flex-shrink-0">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+        <span className="text-xs font-medium text-muted-foreground ">
           Tables
         </span>
         <Button

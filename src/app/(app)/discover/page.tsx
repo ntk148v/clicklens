@@ -92,19 +92,19 @@ function DiscoverPageContent() {
       id: "streaming",
       label: "Streaming data",
       isActive: isLoading,
-      icon: <Database className="h-3.5 w-3.5 animate-pulse" />,
+      icon: <Database className="h-3.5 w-3.5 motion-safe:animate-pulse" />,
     },
     {
       id: "count",
       label: "Counting hits",
       isActive: isCountPending,
-      icon: <Hash className="h-3.5 w-3.5 animate-pulse" />,
+      icon: <Hash className="h-3.5 w-3.5 motion-safe:animate-pulse" />,
     },
     {
       id: "histogram",
       label: "Building histogram",
       isActive: histLoading,
-      icon: <BarChart3 className="h-3.5 w-3.5 animate-pulse" />,
+      icon: <BarChart3 className="h-3.5 w-3.5 motion-safe:animate-pulse" />,
     },
   ], [isLoading, isCountPending, histLoading]);
 
@@ -159,7 +159,7 @@ function DiscoverPageContent() {
           </div>
         }
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <Database className="h-4 w-4 text-muted-foreground" />
             <Select
@@ -212,7 +212,7 @@ function DiscoverPageContent() {
         </div>
       </Header>
 
-      <div className="flex-1 flex flex-col p-4 space-y-4 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 py-5 md:px-6">
         {/* Query Bar */}
         {schema && (
           <QueryBar
@@ -257,70 +257,68 @@ function DiscoverPageContent() {
         ) : schemaLoading ? (
           <div className="flex-1 flex items-center justify-center">
             <div className="flex items-center gap-2 text-muted-foreground">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              <span className="h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-current border-t-transparent" />
               Loading schema...
             </div>
           </div>
         ) : schema ? (
-          <>
-            {/* Histogram */}
-            {selectedTimeColumn && (
-              <div className="border rounded-md p-4 bg-card shadow-sm relative">
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-sm font-medium text-muted-foreground">
-                    Document Count Over Time
-                  </h3>
-                  {flexibleRange.type === "absolute" && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setFlexibleRange(getFlexibleRangeFromEnum("1h"))
-                      }
-                      className="h-6 text-xs"
-                    >
-                      <FilterX className="mr-1 h-3 w-3" />
-                      Reset Zoom
-                    </Button>
-                  )}
+          <div className="flex min-h-0 flex-1 gap-4">
+            <FieldsSidebar
+              columns={schema.columns}
+              timeColumns={schema.timeColumns}
+              selectedColumns={selectedColumns}
+              onSelectedColumnsChange={setSelectedColumns}
+              selectedTimeColumn={selectedTimeColumn}
+              onTimeColumnChange={setSelectedTimeColumn}
+              onResetColumns={resetColumns}
+              onFilterForValue={filterForValue}
+              onFilterOutValue={filterOutValue}
+              groupBy={groupBy}
+              onGroupByChange={setGroupBy}
+              fieldValuesParams={{
+                database: selectedDatabase,
+                table: selectedTable,
+                timeColumn: selectedTimeColumn || undefined,
+                minTime: activeMinTime,
+                maxTime: activeMaxTime,
+                filter: appliedFilter || undefined,
+              }}
+              className="hidden min-h-0 w-64 shrink-0 md:flex"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              {/* Histogram */}
+              {selectedTimeColumn && (
+                <div className="relative shrink-0 rounded-md bg-card p-4 shadow-border">
+                  <div className="flex justify-between items-center mb-2">
+                    <h3 className="text-sm font-medium text-muted-foreground">
+                      Document Count Over Time
+                    </h3>
+                    {flexibleRange.type === "absolute" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setFlexibleRange(getFlexibleRangeFromEnum("1h"))
+                        }
+                        className="h-6 text-xs"
+                      >
+                        <FilterX className="mr-1 h-3 w-3" />
+                        Reset Zoom
+                      </Button>
+                    )}
+                  </div>
+                  <LoadingOverlay isLoading={histLoading} message="Building histogram...">
+                    <DiscoverHistogram
+                      data={histogramData}
+                      isLoading={false}
+                      onBarClick={handleHistogramBarClick}
+                    />
+                  </LoadingOverlay>
                 </div>
-                <LoadingOverlay isLoading={histLoading} message="Building histogram...">
-                  <DiscoverHistogram
-                    data={histogramData}
-                    isLoading={false}
-                    onBarClick={handleHistogramBarClick}
-                  />
-                </LoadingOverlay>
-              </div>
-            )}
+              )}
 
-            {/* Grid + Sidebar */}
-            <div className="flex-1 flex gap-4 min-h-0">
-              <FieldsSidebar
-                columns={schema.columns}
-                timeColumns={schema.timeColumns}
-                selectedColumns={selectedColumns}
-                onSelectedColumnsChange={setSelectedColumns}
-                selectedTimeColumn={selectedTimeColumn}
-                onTimeColumnChange={setSelectedTimeColumn}
-                onResetColumns={resetColumns}
-                onFilterForValue={filterForValue}
-                onFilterOutValue={filterOutValue}
-                groupBy={groupBy}
-                onGroupByChange={setGroupBy}
-                fieldValuesParams={{
-                  database: selectedDatabase,
-                  table: selectedTable,
-                  timeColumn: selectedTimeColumn || undefined,
-                  minTime: activeMinTime,
-                  maxTime: activeMaxTime,
-                  filter: appliedFilter || undefined,
-                }}
-                className="hidden md:flex w-64 max-h-[calc(100vh-280px)]"
-              />
-
-              <div className="flex-1 flex flex-col min-h-0 bg-card border rounded-md shadow-sm overflow-hidden">
-                <div className="p-2 border-b text-xs text-muted-foreground flex justify-between items-center">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-card shadow-border">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <span>
                       {rows.length.toLocaleString()} of{" "}
@@ -368,7 +366,7 @@ function DiscoverPageContent() {
                 </div>
               </div>
             </div>
-          </>
+          </div>
         ) : null}
       </div>
     </div>
@@ -380,7 +378,7 @@ export default function DiscoverPage() {
     <Suspense
       fallback={
         <div className="h-full flex items-center justify-center">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          <span className="h-4 w-4 motion-safe:animate-spin rounded-full border-2 border-current border-t-transparent" />
         </div>
       }
     >

@@ -55,18 +55,16 @@ function StatCard({
   description?: string;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        {description && (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        )}
-      </CardContent>
-    </Card>
+    <div className="min-w-0 border-b border-border py-4 md:border-b-0 md:border-r md:px-5 md:first:pl-0 md:last:border-r-0">
+      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+        <span className="text-sm font-medium">{title}</span>
+        <Icon className="h-4 w-4 shrink-0" />
+      </div>
+      <div className="mt-3 text-2xl font-semibold tabular-nums">{value}</div>
+      {description && (
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      )}
+    </div>
   );
 }
 
@@ -126,9 +124,9 @@ export function OverviewTab({ database, table }: OverviewTabProps) {
 
       {/* View Info Banner */}
       {isView && (
-        <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/30">
+        <Card className="bg-muted/50 shadow-none">
           <CardContent className="flex items-center gap-3 py-3">
-            <Info className="h-4 w-4 text-blue-500 flex-shrink-0" />
+            <Info className="h-4 w-4 shrink-0 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               {data.engine === "MaterializedView"
                 ? "Materialized views compute and store results. The underlying data table stores the actual data."
@@ -139,7 +137,7 @@ export function OverviewTab({ database, table }: OverviewTabProps) {
       )}
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-x-6 border-y border-border md:grid-cols-4 md:gap-x-0">
         <StatCard
           title="Total Rows"
           value={formatNumberOrDash(data.total_rows)}

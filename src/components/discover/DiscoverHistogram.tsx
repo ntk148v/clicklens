@@ -194,7 +194,7 @@ export const DiscoverHistogram = memo(function DiscoverHistogram({
 
   return (
     <div
-      className="w-full transition-all duration-300 select-none"
+      className="w-full transition-colors duration-300 select-none"
       style={{ height: `${adaptiveHeight}px` }}
     >
       <ResponsiveContainer width="100%" height="100%">
@@ -243,8 +243,8 @@ export const DiscoverHistogram = memo(function DiscoverHistogram({
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: theme === "dark" ? "#1f1f1f" : "#fff",
-              borderColor: theme === "dark" ? "#333" : "#ddd",
+              backgroundColor: "var(--popover)",
+              borderColor: "var(--border)",
               fontSize: "12px",
               borderRadius: "6px",
             }}

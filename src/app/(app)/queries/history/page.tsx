@@ -32,7 +32,7 @@ export default function QueryHistoryPage() {
   if (authLoading || !permissions?.canViewProcesses) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -40,11 +40,11 @@ export default function QueryHistoryPage() {
   return (
     <div className="flex flex-col h-full">
       <Header title="Query History" />
-      <div className="flex-1 p-4 overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-hidden px-4 py-6 md:px-8">
         <Suspense
           fallback={
             <div className="flex items-center justify-center h-full">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
             </div>
           }
         >

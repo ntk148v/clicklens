@@ -4,13 +4,6 @@ import Link from "next/link";
 import { Header } from "@/components/layout";
 import { useAuth } from "@/components/auth";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
-import {
   Terminal,
   Database,
   Activity,
@@ -104,57 +97,48 @@ export default function HomePage() {
     <div className="flex flex-col h-full">
       <Header title="Dashboard" />
 
-      <div className="flex-1 p-6 space-y-8">
-        {/* Hero Section */}
-        <div className="space-y-4">
-          <h2 className="text-3xl font-bold">
-            Welcome to <span className="text-primary">ClickLens</span>
+      <div className="mx-auto w-full max-w-6xl flex-1 px-6 py-10 md:px-10">
+        <div className="grid gap-6 border-b border-border pb-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-end md:gap-16">
+          <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+            Welcome to ClickLens
           </h2>
-          <p className="text-muted-foreground max-w-2xl">
+          <p className="max-w-xl text-sm leading-6 text-muted-foreground">
             A modern, open-source observability and analytics UI for ClickHouse.
-            SQL-native, minimal, and fast. No magic metrics — every chart links
+            SQL-native, minimal, and fast. No magic metrics: every chart links
             back to its underlying SQL.
           </p>
         </div>
 
-        {/* Feature Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid md:grid-cols-2">
           {displayedFeatures.map((feature) => {
             const Icon = feature.icon;
             return (
-              <Link key={feature.title} href={feature.href}>
-                <Card className="h-full hover:border-primary/50 transition-colors group cursor-pointer">
-                  <CardHeader>
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-primary/10 text-primary">
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <CardTitle className="group-hover:text-primary transition-colors">
-                        {feature.title}
-                      </CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <CardDescription>{feature.description}</CardDescription>
-                    <div className="mt-4 flex items-center text-sm text-primary opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span>Get started</span>
-                      <ArrowRight className="w-4 h-4 ml-1" />
-                    </div>
-                  </CardContent>
-                </Card>
+              <Link
+                key={feature.title}
+                href={feature.href}
+                className="group flex min-w-0 gap-4 border-b border-border py-6 pr-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:odd:pr-10 md:even:border-l md:even:pl-10"
+              >
+                <Icon className="mt-1 h-5 w-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium text-foreground">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {feature.description}
+                  </p>
+                  <span className="mt-3 block text-sm text-foreground">Get started</span>
+                </div>
+                <ArrowRight aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
               </Link>
             );
           })}
         </div>
 
-        {/* Quick Info */}
-        <div className="mt-8 p-4 rounded-lg bg-muted border">
-          <h3 className="text-sm font-medium mb-2">Getting Started</h3>
-          <p className="text-sm text-muted-foreground">
+        <div className="grid gap-3 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-10">
+          <h3 className="text-sm font-medium">Getting Started</h3>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
             You&apos;re connected to ClickHouse using your login credentials.
             Your permissions in this UI are determined by your ClickHouse
             user&apos;s grants and roles. Use the sidebar to navigate between
-            features, or click any card above to get started.
+            features, or choose a tool above to get started.
           </p>
         </div>
       </div>

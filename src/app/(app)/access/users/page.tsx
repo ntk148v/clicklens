@@ -338,7 +338,7 @@ export default function UsersPage() {
     <div className="flex flex-col h-full">
       <Header title="Users"></Header>
 
-      <div className="flex-1 p-6 h-full flex flex-col overflow-hidden">
+      <div className="flex-1 h-full min-h-0 flex flex-col overflow-hidden px-6 py-6 md:px-10">
         {loading ? (
           <div className="flex items-center justify-center h-64">
             <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -362,10 +362,10 @@ export default function UsersPage() {
           </Card>
         ) : (
           <div className="space-y-6 h-full flex flex-col">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">
-                  {users.length} user{users.length !== 1 ? "s" : ""} • Users are
+                  {users.length} user{users.length !== 1 ? "s" : ""}. Users are
                   assigned roles only
                 </p>
               </div>
@@ -471,7 +471,7 @@ export default function UsersPage() {
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-muted-foreground font-mono text-xs">
+                              <span className="text-muted-foreground text-xs">
                                 No roles assigned
                               </span>
                             )}

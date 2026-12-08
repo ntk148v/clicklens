@@ -40,7 +40,7 @@ function DiskUsageBar({
       className={`h-2 w-full bg-muted rounded-full overflow-hidden ${className}`}
     >
       <div
-        className={`h-full transition-all duration-300 ${getColor()}`}
+        className={`h-full transition-colors duration-300 ${getColor()}`}
         style={{ width: `${Math.min(100, percentage)}%` }}
       />
     </div>

@@ -12,10 +12,10 @@ interface HeaderProps {
 
 export function Header({ title, children, actions }: HeaderProps) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 h-auto min-h-14 px-4 md:px-6 py-2 border-b border-border bg-background">
+    <header className="flex flex-wrap items-center justify-between gap-3 h-auto min-h-16 px-6 md:px-10 py-3 border-b border-border bg-card">
       <div className="flex items-center gap-4">
         {title && (
-          <h1 className="text-lg font-semibold text-foreground">{title}</h1>
+          <h1 className="text-xl font-semibold text-foreground">{title}</h1>
         )}
         {children}
       </div>

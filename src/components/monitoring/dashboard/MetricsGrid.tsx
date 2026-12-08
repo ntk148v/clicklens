@@ -20,6 +20,8 @@ interface MetricsGridProps {
   charts: ChartConfig[];
   nodes: string[];
   isLoading: boolean;
+  hideHeading?: boolean;
+  highlight?: boolean;
 }
 
 // Transform per-node data for charts
@@ -45,6 +47,8 @@ export function MetricsGrid({
   charts,
   nodes,
   isLoading,
+  hideHeading = false,
+  highlight = false,
 }: MetricsGridProps) {
   const isMultiNode = nodes.length > 1;
 
@@ -78,6 +82,8 @@ export function MetricsGrid({
         isBytes={options.isBytes}
         unit={options.unit}
         height={140}
+        color={highlight ? "var(--cockpit-chart)" : undefined}
+        showLatest={highlight}
         showAxis
         loading={isLoading}
       />
@@ -85,12 +91,14 @@ export function MetricsGrid({
   };
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold flex items-center gap-2">
-        {icon}
-        {title}
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <section className="space-y-5">
+      {!hideHeading && (
+        <h2 className="flex items-center gap-3 border-b border-border pb-3 text-lg font-semibold">
+          {icon}
+          {title}
+        </h2>
+      )}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {charts.map((chart) =>
           renderChart(chart.title, chart.data, chart.options),
         )}

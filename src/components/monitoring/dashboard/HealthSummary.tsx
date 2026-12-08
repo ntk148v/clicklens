@@ -10,13 +10,13 @@ import {
   Activity,
   HeartPulse,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { StatusBadge } from "@/components/monitoring";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { HealthStatus } from "@/lib/clickhouse/monitoring";
 
 interface HealthSummaryProps {
@@ -48,25 +48,14 @@ export function HealthSummary({ data, isLoading }: HealthSummaryProps) {
 
   return (
     <Collapsible open={expanded} onOpenChange={setExpanded}>
-      <Card
-        className={
-          data?.overallStatus === "ok"
-            ? "border-green-500/50 bg-green-500/5"
-            : data?.overallStatus === "warning"
-              ? "border-yellow-500/50 bg-yellow-500/5"
-              : data?.overallStatus === "critical"
-                ? "border-red-500/50 bg-red-500/5"
-                : ""
-        }
-      >
+      <Card>
         <CollapsibleTrigger asChild>
-          <CardHeader className="cursor-pointer transition-colors py-3">
-            <CardTitle className="flex items-center gap-2 justify-between">
+          <button type="button" className="flex w-full items-center justify-between gap-3 rounded-md px-6 py-1 text-left text-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
               <span className="flex items-center gap-2">
                 <HeartPulse className="w-4 h-4" />
                 Health Status
               </span>
-              <div className="flex items-center gap-2">
+              <span className="flex items-center gap-2">
                 {isLoading ? (
                   <span className="text-muted-foreground text-xs">
                     Loading...
@@ -82,14 +71,13 @@ export function HealthSummary({ data, isLoading }: HealthSummaryProps) {
                 ) : (
                   <ChevronDown className="w-4 h-4" />
                 )}
-              </div>
-            </CardTitle>
-          </CardHeader>
+              </span>
+          </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="pt-0">
             {data?.checks && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {data.checks.map((check) => (
                   <div
                     key={check.name}

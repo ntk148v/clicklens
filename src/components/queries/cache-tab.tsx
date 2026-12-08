@@ -12,7 +12,6 @@ import {
   TableWrapper,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQueryCache } from "@/lib/hooks/use-query-analytics";
 import { formatBytes } from "@/lib/hooks/use-monitoring";
 import { TruncatedCell } from "@/components/shared/TruncatedCell";
@@ -52,7 +51,7 @@ export function CacheTab() {
   if (isLoading && !data) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -105,42 +104,21 @@ export function CacheTab() {
   }
 
   return (
-    <div className="space-y-4 p-4 h-full flex flex-col">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">
-              Cached Entries
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {data.summary.total_entries}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Size</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {formatBytes(data.summary.total_size)}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Stale Entries</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">
-              {data.summary.stale_count}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="flex h-full min-h-0 flex-col gap-6">
+      <dl className="grid shrink-0 grid-cols-2 gap-x-6 gap-y-5 border-b border-border pb-6 md:grid-cols-3">
+        <div>
+          <dt className="text-sm text-muted-foreground">Cached Entries</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{data.summary.total_entries}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Total Size</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums">{formatBytes(data.summary.total_size)}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Stale Entries</dt>
+          <dd className="mt-2 text-2xl font-semibold tabular-nums status-warning">{data.summary.stale_count}</dd>
+        </div>
+      </dl>
 
       {/* Cache Entries Table */}
       <TableWrapper>
