@@ -13,6 +13,7 @@ import { executeExactCount } from "@/lib/clickhouse/exact-count";
 import { executeApproxCount } from "@/lib/clickhouse/approx-count";
 import { quoteIdentifier, escapeSqlString } from "@/lib/clickhouse/utils";
 import { validateFilter } from "@/lib/clickhouse/sql-validator";
+import { parseSortParam } from "@/lib/validation";
 import { getGlobalRateLimiter } from "@/lib/rate-limiter";
 import { getQueryCache } from "@/lib/cache/query-cache";
 
@@ -353,11 +354,15 @@ export async function GET(request: Request) {
 
     if (orderByParam) {
       // Expects format "col:desc,col2:asc"
-      const sorts = orderByParam.split(",").map((s) => {
-        const [col, dir] = s.split(":");
-        return `${quoteIdentifier(col)} ${dir.toUpperCase() === "ASC" ? "ASC" : "DESC"}`;
-      });
-      orderByClause = `ORDER BY ${sorts.join(", ")}`;
+      const sorts = orderByParam
+        .split(",")
+        .map(parseSortParam)
+        .filter(({ col }) => col)
+        .map(({ col, dir }) => `${quoteIdentifier(col)} ${dir}`);
+      // Skip entirely empty sort lists (e.g. "orderBy=,") and keep the default
+      if (sorts.length > 0) {
+        orderByClause = `ORDER BY ${sorts.join(", ")}`;
+      }
     }
 
 // 2b. Single Query branch (for Group By or ORDER BY)
@@ -384,31 +389,24 @@ export async function GET(request: Request) {
       }
 
       // Validate ORDER BY columns when GROUP BY is active
-      // SQL only allows ORDER BY on columns in GROUP BY or aggregate functions
+      // SQL only allows ORDER BY on columns in GROUP BY or the count() alias
       if (groupByParam && orderByParam) {
-        const aggregateFunctions = ['count', 'sum', 'avg', 'min', 'max', 'any', 'anyLast'];
-        
-        const validSorts = orderByParam.split(",").filter((sortStr) => {
-          const [col] = sortStr.split(":");
-          const colName = col.trim();
-          
-          // Allow if column is in GROUP BY
-          if (groupCols.includes(colName)) return true;
-          
-          // Allow if it's an aggregate function
-          if (aggregateFunctions.some(agg => colName.toLowerCase().startsWith(agg + '('))) return true;
-          
-          // Otherwise, filter it out
-          return false;
-        });
-        
+        const validSorts = orderByParam
+          .split(",")
+          .map(parseSortParam)
+          .filter(({ col }) => groupCols.includes(col) || col.toLowerCase() === "count")
+          // The SQL alias is lowercase `count`; normalize the matched column so
+          // case variants like `Count` emit valid SQL (identifiers are case-sensitive)
+          .map(({ col, dir }) => ({
+            col: col.toLowerCase() === "count" ? "count" : col,
+            dir,
+          }));
+
         // Rebuild orderByClause with only valid columns
         if (validSorts.length > 0) {
-          const sorts = validSorts.map((s) => {
-            const [col, dir] = s.split(":");
-            return `${quoteIdentifier(col)} ${dir.toUpperCase() === "ASC" ? "ASC" : "DESC"}`;
-          });
-          orderByClause = `ORDER BY ${sorts.join(", ")}`;
+          orderByClause = `ORDER BY ${validSorts
+            .map(({ col, dir }) => `${quoteIdentifier(col)} ${dir}`)
+            .join(", ")}`;
         } else {
           // No valid ORDER BY columns, clear it
           orderByClause = "";

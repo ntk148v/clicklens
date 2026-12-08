@@ -14,7 +14,8 @@ import {
   type FlexibleTimeRange,
   type TimeRange,
 } from "@/lib/types/discover";
-import { MonitoringService, type DashboardResponse } from "@/services/monitoring";
+import type { DashboardResponse } from "@/services/monitoring";
+import { mergeDashboardData } from "./merge-dashboard-data";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DataSourceBadge } from "@/components/ui/data-source-badge";
@@ -96,7 +97,7 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
         
         setData((prevData) => {
             if (!prevData || !hasDataRef.current || !lastFetchTimeRef.current) return newData;
-            return MonitoringService.mergeDashboardData(prevData, newData);
+            return mergeDashboardData(prevData, newData);
         });
 
         hasDataRef.current = true;

@@ -3,6 +3,7 @@ import { getSessionClickHouseConfig, checkPermission } from "@/lib/auth";
 import { createClient } from "@/lib/clickhouse";
 import { formatQueryError } from "@/lib/errors";
 import { validateSqlStatement } from "@/lib/sql/validator";
+import { wrapWithPagination } from "@/lib/sql/pagination";
 import { checkRateLimit } from "@/lib/cache/rate-limit";
 import { getClientIdentifier } from "@/lib/auth/rate-limit";
 import { requireCsrf } from "@/lib/auth/csrf";
@@ -89,20 +90,14 @@ export async function POST(request: NextRequest) {
     if (typeof reqBody.page === "number") {
       const pageSize = reqBody.pageSize ?? 1000;
       const offset = reqBody.page * pageSize;
-      const cleanSql = querySql.trim().replace(/;$/, "");
-
-      const isPaginatedQuery =
-        /^(?:\/\*[\s\S]*?\*\/|--.*?\n|\s)*(?:WITH|SELECT)\b/i.test(cleanSql);
-
-      if (isPaginatedQuery) {
-        querySql = `SELECT * FROM (${cleanSql}) LIMIT ${pageSize} OFFSET ${offset}`;
-      }
+      querySql = wrapWithPagination(querySql, pageSize, offset) ?? querySql;
     }
 
     const clickhouseSettings: Record<string, unknown> = {
       max_result_rows: MAX_ROWS + 1,
       result_overflow_mode: "break",
       date_time_output_format: "iso",
+      cancel_http_readonly_queries_on_client_close: 1,
     };
 
     if (reqBody.database) {
@@ -117,7 +112,17 @@ export async function POST(request: NextRequest) {
       ? `${QUERY_ID_PREFIX}${config.username}-${reqBody.query_id}`
       : undefined;
 
+    const queryAbort = new AbortController();
+    const onRequestAbort = () => queryAbort.abort();
+    if (request.signal.aborted) {
+      queryAbort.abort();
+    } else {
+      request.signal.addEventListener("abort", onRequestAbort, { once: true });
+    }
+    let isClosed = false;
+
     const resultSet = await client.queryStream(querySql, {
+      abort_signal: queryAbort.signal,
       timeout,
       query_id: queryId,
       format: "JSONCompactEachRowWithNamesAndTypes",
@@ -134,7 +139,6 @@ export async function POST(request: NextRequest) {
     const customStream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        let isClosed = false;
 
         const push = (data: unknown): boolean => {
           if (isClosed) return false;
@@ -162,10 +166,10 @@ export async function POST(request: NextRequest) {
           return true;
         };
 
+        let batch: unknown[] = [];
         try {
           let lineCount = 0;
           let colNames: string[] = [];
-          let batch: unknown[] = [];
 
           for await (const chunk of stream) {
             if (isClosed) break;
@@ -210,6 +214,7 @@ export async function POST(request: NextRequest) {
               } else {
                 if (rowsRead >= MAX_ROWS) {
                   limitReached = true;
+                  queryAbort.abort();
                   break;
                 }
 
@@ -268,20 +273,39 @@ export async function POST(request: NextRequest) {
           }
         } catch (err) {
           if (!isClosed) {
-            push({
-              type: "error",
-              error: formatQueryError(
-                err instanceof Error ? err : String(err),
-              ),
-            });
+            if (limitReached && queryAbort.signal.aborted) {
+              // Our own abort at MAX_ROWS: not an error. Keep the data and done.
+              if (batch.length > 0) {
+                push({ type: "data", data: batch, rows_count: rowsRead });
+              }
+              push({
+                type: "done",
+                limit_reached: true,
+                statistics: { elapsed: 0, rows_read: rowsRead, bytes_read: 0 },
+              });
+            } else {
+              push({
+                type: "error",
+                error: formatQueryError(
+                  err instanceof Error ? err : String(err),
+                ),
+              });
+            }
           }
         } finally {
+          request.signal.removeEventListener("abort", onRequestAbort);
           isClosed = true;
-          controller.close();
+          try {
+            controller.close();
+          } catch {
+            // already closed by cancel
+          }
         }
       },
 
       cancel(reason) {
+        isClosed = true;
+        queryAbort.abort();
         console.log("Query stream cancelled by client:", reason);
       },
     });

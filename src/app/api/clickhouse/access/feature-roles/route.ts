@@ -76,7 +76,12 @@ export async function GET(): Promise<NextResponse<FeatureRolesResponse>> {
 export async function POST(
   request: NextRequest
 ): Promise<
-  NextResponse<{ success: boolean; error?: string; created?: string[] }>
+  NextResponse<{
+    success: boolean;
+    error?: string;
+    created?: string[];
+    failed?: string[];
+  }>
 > {
   try {
     const csrfError = await requireCsrf(request);
@@ -95,6 +100,7 @@ export async function POST(
     const clusterName = await getClusterName(client, config.clusterId);
     const onCluster = clusterName ? ` ON CLUSTER ${quoteIdentifier(clusterName)}` : "";
     const created: string[] = [];
+    const failed: string[] = [];
 
     // Create each feature role with its privileges (using FEATURE_ROLES as source of truth)
     for (const role of FEATURE_ROLES) {
@@ -103,27 +109,31 @@ export async function POST(
         await client.command(`CREATE ROLE IF NOT EXISTS \`${role.id}\`${onCluster}`);
 
         // Grant privileges
+        let grantsFailed = false;
         for (const grant of role.grants) {
           try {
             // Replace 'GRANT' with 'GRANT ON CLUSTER' if needed, but since role grants are hardcoded in lib/rbac:
             const grantSql = onCluster ? grant.replace(/^GRANT /i, `GRANT${onCluster} `) : grant;
             await client.command(grantSql);
           } catch (e) {
-            // Continue if individual grant fails
+            // Continue with the other grants, but report the role as failed
+            grantsFailed = true;
             console.warn(`Failed to execute: ${grant}`, e);
           }
         }
 
-        created.push(role.id);
+        if (grantsFailed) failed.push(role.id);
+        else created.push(role.id);
       } catch (e) {
+        failed.push(role.id);
         console.error(`Failed to create role ${role.id}:`, e);
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      created,
-    }, { status: 500 });
+    return NextResponse.json(
+      { success: failed.length === 0, created, failed },
+      { status: failed.length === 0 ? 200 : 207 },
+    );
   } catch (error) {
     console.error("Error setting up feature roles:", error);
 

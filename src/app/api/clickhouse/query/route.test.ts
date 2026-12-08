@@ -150,4 +150,81 @@ describe("Query API Route (Streaming)", () => {
     expect(dataLines.length).toBe(1);
     expect(JSON.parse(dataLines[0]).data.length).toBe(1);
   });
+
+  it("passes an abort signal and the cancel setting to ClickHouse", async () => {
+    mockQueryStream.mockResolvedValue({
+      stream: () => mockStreamGenerator([{ id: 1 }]),
+    });
+    const res = await POST(createRequest({ sql: "SELECT 1" }));
+    await consumeStreamChunks(res);
+    const opts = mockQueryStream.mock.calls[0][1];
+    expect(opts.abort_signal).toBeInstanceOf(AbortSignal);
+    expect(
+      opts.clickhouse_settings.cancel_http_readonly_queries_on_client_close,
+    ).toBe(1);
+  });
+
+  it("aborts the ClickHouse request when the client cancels the stream", async () => {
+    mockQueryStream.mockImplementation(
+      async (_sql: string, opts: { abort_signal: AbortSignal }) => ({
+        stream: async function* () {
+          await new Promise<void>((resolve) => {
+            opts.abort_signal.addEventListener("abort", () => resolve());
+          });
+          yield* [];
+        },
+      }),
+    );
+    const res = await POST(createRequest({ sql: "SELECT 1" }));
+    await res.body!.getReader().cancel();
+    expect(mockQueryStream.mock.calls[0][1].abort_signal.aborted).toBe(true);
+  });
+
+  it("keeps the done message when the row limit aborts the query", async () => {
+    const MAX_ROWS = 500000;
+    mockQueryStream.mockImplementation(
+      async (_sql: string, opts: { abort_signal: AbortSignal }) => ({
+        stream: () => {
+          const chunks: unknown[] = [
+            [["id"]],
+            [["UInt64"]],
+            Array.from({ length: MAX_ROWS + 1 }, (_, i) => [i]),
+          ];
+          let n = 0;
+          return {
+            [Symbol.asyncIterator]() {
+              return this;
+            },
+            async next() {
+              return n < chunks.length
+                ? { value: chunks[n++], done: false }
+                : { value: undefined, done: true };
+            },
+            async return() {
+              if (opts.abort_signal.aborted) {
+                throw new DOMException("aborted", "AbortError");
+              }
+              return { value: undefined, done: true };
+            },
+          };
+        },
+      }),
+    );
+    const res = await POST(createRequest({ sql: "SELECT 1" }));
+    const lines = (await consumeStreamChunks(res))
+      .join("")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+
+    expect(mockQueryStream.mock.calls[0][1].abort_signal.aborted).toBe(true);
+    expect(lines.some((l) => l.type === "error")).toBe(false);
+    const last = lines.at(-1);
+    expect(last.type).toBe("done");
+    expect(last.limit_reached).toBe(true);
+    const total = lines
+      .filter((l) => l.type === "data")
+      .reduce((n, l) => n + l.data.length, 0);
+    expect(total).toBe(MAX_ROWS);
+  });
 });

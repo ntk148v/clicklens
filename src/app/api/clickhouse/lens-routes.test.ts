@@ -62,4 +62,22 @@ describe("lens-backed routes", () => {
     expect(checkPermission).toHaveBeenCalledWith(permission);
     expect(createClient).not.toHaveBeenCalled();
   });
+
+  it.each(ROUTES)(
+    "%s returns 500 with the standard error format",
+    async (path, _permission, qs) => {
+      checkPermission.mockResolvedValue(null);
+      createClient.mockReturnValue({
+        query: mock().mockRejectedValue(new Error("boom")),
+      });
+      const { GET } = await import(path);
+      const res = await GET(new Request(`http://localhost/x${qs}`));
+      expect(res.status).toBe(500);
+      expect((await res.json()).error).toMatchObject({
+        code: expect.any(Number),
+        type: expect.any(String),
+        userMessage: expect.any(String),
+      });
+    },
+  );
 });

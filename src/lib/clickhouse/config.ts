@@ -171,9 +171,19 @@ function getEffectiveClusterRegistry(): Map<string, ClusterDefinition> {
     verifySsl: process.env.CLICKHOUSE_VERIFY !== "false",
     lensUser,
     lensPassword: process.env.LENS_PASSWORD ?? "",
+    clickhouseCluster: process.env.CLICKHOUSE_CLUSTER?.trim() || undefined,
   };
 
   return new Map([["default", def]]);
+}
+
+/**
+ * Get a cluster definition from the effective registry (includes legacy fallback).
+ */
+export function getClusterDefinition(
+  clusterId: string,
+): ClusterDefinition | null {
+  return getEffectiveClusterRegistry().get(clusterId) ?? null;
 }
 
 /**

@@ -66,9 +66,9 @@ export interface ClickHouseClient {
   version(): Promise<string>;
 
   /**
-   * Kill a running query by ID
+   * Kill a running query by ID. Returns the number of matched queries.
    */
-  killQuery(queryId: string): Promise<void>;
+  killQuery(queryId: string): Promise<number>;
 
   /**
    * Execute a query and return a streamable result set
@@ -80,6 +80,7 @@ export interface ClickHouseClient {
       query_id?: string;
       format?: ClickHouseFormat;
       clickhouse_settings?: Record<string, unknown>;
+      abort_signal?: AbortSignal;
     },
   ): Promise<unknown>; // returning unknown to avoid deep type dependencies for now, or use complex type
 

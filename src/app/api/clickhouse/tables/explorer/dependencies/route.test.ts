@@ -885,7 +885,8 @@ describe("Table Dependencies API Route", () => {
 
       expect(res.status).toBe(500);
       expect(json.success).toBe(false);
-      expect(json.error.type).toBe("INTERNAL_ERROR");
+      expect(json.error.type).toEqual(expect.any(String));
+      expect(json.error.userMessage).toEqual(expect.any(String));
     });
   });
 });

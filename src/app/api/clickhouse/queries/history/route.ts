@@ -4,10 +4,12 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { formatQueryError } from "@/lib/errors";
 import { checkPermission, getSession, getSessionLensConfig } from "@/lib/auth";
 import { createClient, isLensUserConfigured, isClickHouseError } from "@/lib/clickhouse";
 import { getClusterName } from "@/lib/clickhouse/cluster";
 import { escapeSqlString } from "@/lib/clickhouse/utils";
+import { parseIntParam } from "@/lib/validation";
 import { getQueryHistoryCountQuery, getQueryHistoryQuery } from "@/lib/clickhouse/queries/query-analysis";
 
 export interface QueryHistoryEntry {
@@ -83,8 +85,13 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(parseInt(searchParams.get("limit") || "100"), 1000);
-    const offset = parseInt(searchParams.get("offset") || "0");
+    const limit = parseIntParam(searchParams.get("limit"), 100, 1, 1000);
+    const offset = parseIntParam(
+      searchParams.get("offset"),
+      0,
+      0,
+      Number.MAX_SAFE_INTEGER,
+    );
     const user = searchParams.get("user");
     const minDuration = searchParams.get("minDuration");
     const status = searchParams.get("status"); // all, success, error
@@ -93,15 +100,13 @@ export async function GET(
 
     const lensConfig = await getSessionLensConfig();
     if (!lensConfig) {
-      return NextResponse.json({
-        success: false,
-        error: {
-          code: 500,
-          message: "Lens config not available",
-          type: "CONFIG_ERROR",
-          userMessage: "Server not properly configured",
+      return NextResponse.json(
+        {
+          success: false,
+          error: formatQueryError("Lens config not available", 500),
         },
-      });
+        { status: 500 },
+      );
     }
 
     const client = createClient(lensConfig);
@@ -175,26 +180,16 @@ export async function GET(
   } catch (error) {
     console.error("Query history error:", error);
 
-    if (isClickHouseError(error)) {
-      return NextResponse.json({
+    return NextResponse.json(
+      {
         success: false,
-        error: {
-          code: error.code,
-          message: error.message,
-          type: error.type,
-          userMessage: error.userMessage || error.message,
-        },
-      });
-    }
-
-    return NextResponse.json({
-      success: false,
-      error: {
-        code: 500,
-        message: error instanceof Error ? error.message : "Unknown error",
-        type: "INTERNAL_ERROR",
-        userMessage: "Failed to fetch query history",
+        error: formatQueryError(
+          error instanceof Error ? error : String(error),
+          isClickHouseError(error) ? error.code : undefined,
+          true,
+        ),
       },
-    });
+      { status: 500 },
+    );
   }
 }

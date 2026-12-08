@@ -16,6 +16,11 @@ interface CachedPermissions {
   timestamp: number;
 }
 
+interface StoredPermissions {
+  permissions: string[];
+  timestamp: number;
+}
+
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 const inMemoryCache = new Map<string, CachedPermissions>();
@@ -68,14 +73,17 @@ async function getRedisPermissions(
 
     if (!cached) return null;
 
-    const parsed = JSON.parse(cached) as CachedPermissions;
+    const parsed = JSON.parse(cached) as StoredPermissions;
 
     if (Date.now() - parsed.timestamp > CACHE_TTL_MS) {
       await redis.del(key);
       return null;
     }
 
-    return parsed;
+    return {
+      permissions: new Set(parsed.permissions),
+      timestamp: parsed.timestamp,
+    };
   } catch {
     return null;
   }

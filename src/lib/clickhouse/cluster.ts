@@ -1,8 +1,9 @@
 /**
  * Cluster detection and management
  */
+import { createClient } from "./client";
 import { ClickHouseClient } from "./clients/types";
-import { parseClusterRegistry } from "./config";
+import { getClusterDefinition, getLensConfig } from "./config";
 
 const clusterCache = new Map<string, { name: string | undefined; at: number }>();
 const CLUSTER_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -11,16 +12,16 @@ export async function getClusterName(
   client: ClickHouseClient,
   clusterId?: string,
 ): Promise<string | undefined> {
-  // Per-registry clickhouseCluster override (only for registered IDs)
+  // Per-cluster clickhouseCluster override (includes legacy CLICKHOUSE_CLUSTER
+  // for the synthesized "default" cluster)
   if (clusterId) {
-    const registry = parseClusterRegistry();
-    const def = registry.get(clusterId);
+    const def = getClusterDefinition(clusterId);
     if (def?.clickhouseCluster) {
       return def.clickhouseCluster;
     }
   }
 
-  // Global CLICKHOUSE_CLUSTER override — only for legacy (no-ID) calls
+  // Global CLICKHOUSE_CLUSTER override: only for calls without a cluster ID
   if (!clusterId) {
     const configuredCluster = process.env.CLICKHOUSE_CLUSTER?.trim();
     if (configuredCluster) {
@@ -34,8 +35,12 @@ export async function getClusterName(
     return cached.name;
   }
 
+  // Detect with the lens account: the caller may lack access to system.clusters
+  const lensConfig = clusterId ? getLensConfig(clusterId) : null;
+  const detectClient = lensConfig ? createClient(lensConfig) : client;
+
   try {
-    const response = await client.query<{ cluster: string }>(`
+    const response = await detectClient.query<{ cluster: string }>(`
       SELECT cluster FROM system.clusters
       WHERE cluster NOT IN ('test')
         AND empty(database_replica_name)
@@ -44,17 +49,14 @@ export async function getClusterName(
       LIMIT 1
     `);
 
-    if (response.data && response.data.length > 0) {
-      clusterCache.set(cacheKey, { name: response.data[0].cluster, at: Date.now() });
-    } else {
-      clusterCache.set(cacheKey, { name: undefined, at: Date.now() });
-    }
+    const name = response.data?.[0]?.cluster;
+    clusterCache.set(cacheKey, { name, at: Date.now() });
+    return name;
   } catch (error) {
+    // Do not cache failures: retry on the next call
     console.warn("Failed to detect cluster name:", error);
-    clusterCache.set(cacheKey, { name: undefined, at: Date.now() });
+    return undefined;
   }
-
-  return clusterCache.get(cacheKey)?.name;
 }
 
 /**

@@ -64,6 +64,17 @@ If you're upgrading from the legacy `CLICKHOUSE_HOST`/`LENS_USER` config:
   production, generate a strong secret with: ```bash openssl rand -base64 32 ```
 </Callout>
 
+### 1.5. Redis and Sessions
+
+Set `REDIS_URL` (for example `redis://redis:6379`) to enable the Redis cache. ClickLens connects to Redis when the server starts. If the connection fails, ClickLens logs the error and uses an in-memory cache.
+
+Redis stores only cached permission data. It does not store sessions. Sessions are in-memory and belong to one server process.
+
+<Callout type="warning">
+  Run one ClickLens instance, or use sticky sessions at the load balancer. A
+  request that reaches a different instance does not find the session.
+</Callout>
+
 ## 2. ClickHouse Server Requirements
 
 ### 2.1. Version Compatibility
