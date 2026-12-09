@@ -40,7 +40,7 @@ export function StreamingProgressIndicator({
       <div className="flex-1 space-y-1">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">Streaming data...</span>
-          <span className="font-mono text-xs">
+          <span className="text-xs">
             {rowCount.toLocaleString()}
             {totalHits > 0 && ` of ${totalHits.toLocaleString()}`} rows
           </span>
@@ -87,7 +87,7 @@ export function CountProgressIndicator({
       <span className="text-sm font-medium">
         Counting...
         {currentCount !== undefined && currentCount >= 0 && (
-          <span className="ml-2 font-mono text-xs opacity-75">
+          <span className="ml-2 text-xs opacity-75">
             ({currentCount.toLocaleString()})
           </span>
         )}
@@ -170,7 +170,7 @@ export function CombinedProgressIndicator({
           {op.icon || <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           <span className="text-muted-foreground">{op.label}</span>
           {op.progress !== undefined && (
-            <span className="font-mono text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {op.progress}%
             </span>
           )}

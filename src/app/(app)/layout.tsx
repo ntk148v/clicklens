@@ -8,7 +8,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       <div className="flex h-screen overflow-hidden bg-background">
         <Sidebar />
-        <main className="flex-1 overflow-auto scrollbar-thin">{children}</main>
+        <main className="min-w-0 flex-1 overflow-auto scrollbar-thin">{children}</main>
       </div>
     </AuthProvider>
   );

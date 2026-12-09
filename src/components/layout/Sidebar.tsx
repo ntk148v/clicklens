@@ -4,33 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { withBasePath } from "@/lib/base-path";
 import { cn } from "@/lib/utils";
-import {
-  Database,
-  Terminal,
-  Activity,
-  Server,
-  Users,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  LogOut,
-  User,
-  Gauge,
-  GitBranch,
-  Cog,
-  HardDrive,
-  LayoutDashboard,
-  Zap,
-  Clock,
-  TrendingUp,
-  Shield,
-  ScrollText,
-  Settings,
-  Search,
-  AlertTriangle,
-  Github,
-  BookOpen,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -46,236 +20,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth";
+import { navigation, resourcesItems } from "./sidebar-navigation";
 
-// Monitoring sub-navigation items
-const monitoringItems = [
-  {
-    name: "Overview",
-    href: "/monitoring/overview",
-    icon: LayoutDashboard,
-    description: "Cluster overview and key metrics",
-  },
-  {
-    name: "Metrics",
-    href: "/monitoring/metrics",
-    icon: Gauge,
-    description: "System metrics explorer",
-  },
-  {
-    name: "Replication",
-    href: "/monitoring/replication",
-    icon: GitBranch,
-    description: "Replica status and lag",
-  },
-  {
-    name: "Operations",
-    href: "/monitoring/operations",
-    icon: Cog,
-    description: "Merges and mutations",
-  },
-  {
-    name: "Disks",
-    href: "/monitoring/disks",
-    icon: HardDrive,
-    description: "Disk space and usage",
-  },
-  {
-    name: "Keeper",
-    href: "/monitoring/keeper",
-    icon: Database,
-    description: "ZooKeeper/Keeper status",
-  },
-];
-
-// Queries sub-navigation items
-const queriesItems = [
-  {
-    name: "Running",
-    href: "/queries/running",
-    icon: Zap,
-    description: "Live running queries",
-  },
-  {
-    name: "History",
-    href: "/queries/history",
-    icon: Clock,
-    description: "Historical query log",
-  },
-  {
-    name: "Analytics",
-    href: "/queries/analytics",
-    icon: TrendingUp,
-    description: "Query performance analytics",
-  },
-  {
-    name: "Cache",
-    href: "/queries/cache",
-    icon: Database,
-    description: "Query cache status",
-  },
-];
-
-// Access sub-navigation items
-const accessItems = [
-  {
-    name: "Users",
-    href: "/access/users",
-    icon: User,
-    description: "Manage database users",
-  },
-  {
-    name: "Roles",
-    href: "/access/roles",
-    icon: Shield,
-    description: "Manage roles and permissions",
-  },
-];
-
-// Settings sub-navigation items
-const settingsItems = [
-  {
-    name: "Session",
-    href: "/settings/session",
-    icon: User,
-    description: "User session settings",
-  },
-  {
-    name: "Server",
-    href: "/settings/server",
-    icon: Server,
-    description: "Server configuration",
-  },
-];
-
-// Logging sub-navigation items
-const loggingItems = [
-  {
-    name: "Server Logs",
-    href: "/logging/server",
-    icon: ScrollText,
-    description: "General server logs",
-    requiresPermission: "canViewServerLogs" as const,
-  },
-  {
-    name: "Crash Logs",
-    href: "/logging/crash",
-    icon: AlertTriangle,
-    description: "Server crash history",
-    requiresPermission: "canViewCrashLogs" as const,
-  },
-  {
-    name: "Session Log",
-    href: "/logging/session",
-    icon: User,
-    description: "Login / logout history",
-    requiresPermission: "canViewSessionLogs" as const,
-  },
-];
-
-// Main navigation items with permission requirements
-const navigation = [
-  {
-    name: "Discover",
-    href: "/discover",
-    icon: Search,
-    description: "Explore logs and events",
-    requiresPermission: "canDiscover" as const,
-  },
-  {
-    name: "SQL Console",
-    href: "/sql",
-    icon: Terminal,
-    description: "Execute SQL queries",
-    requiresPermission: "canExecuteQueries" as const,
-  },
-  {
-    name: "Tables",
-    href: "/tables",
-    icon: Database,
-    description: "Browse databases and tables",
-    requiresPermission: "canBrowseTables" as const,
-  },
-  {
-    name: "Queries",
-    href: "/queries",
-    icon: Activity,
-    description: "Monitor running queries",
-    requiresPermission: "canViewProcesses" as const,
-    subItems: queriesItems,
-  },
-  {
-    name: "Monitoring",
-    href: "/monitoring",
-    icon: Server,
-    description: "Cluster health and metrics",
-    requiresPermission: "canViewCluster" as const,
-    subItems: monitoringItems,
-  },
-  {
-    name: "Logging",
-    href: "/logging",
-    icon: ScrollText,
-    description: "Search server logs",
-    requiresPermission: "canViewSystemLogs" as const, // Updated permission
-    subItems: loggingItems,
-  },
-  {
-    name: "Access",
-    href: "/access",
-    icon: Users,
-    description: "Users, roles, and grants",
-    requiresPermission: "canManageUsers" as const,
-    subItems: accessItems,
-  },
-  {
-    name: "Settings",
-    href: "/settings",
-    icon: Settings,
-    description: "System and server settings",
-    requiresPermission: "canViewSettings" as const,
-    subItems: settingsItems,
-  },
-];
-
-// Resource navigation items
-const appVersion = process.env.NEXT_PUBLIC_APP_VERSION || "";
-const gitCommit = process.env.NEXT_PUBLIC_GIT_COMMIT;
-const gitTag = process.env.NEXT_PUBLIC_GIT_TAG;
-const isCommitVersion = /^[a-f0-9]{7}$/i.test(appVersion);
-const versionLabel = isCommitVersion ? appVersion : gitTag || `v${appVersion}`;
-const versionHref = gitCommit || isCommitVersion
-  ? `https://github.com/ntk148v/clicklens/commit/${gitCommit || appVersion}`
-  : `https://github.com/ntk148v/clicklens/releases/tag/${versionLabel}`;
-
-const resourcesItems = [
-  {
-    name: "Documentation",
-    href: "https://github.com/ntk148v/clicklens#readme",
-    icon: BookOpen,
-    description: "Read the documentation",
-    external: true,
-  },
-  {
-    name: "GitHub",
-    href: "https://github.com/ntk148v/clicklens",
-    icon: Github,
-    description: "View source code",
-    external: true,
-  },
-  {
-    name: gitCommit ? `${versionLabel} (${gitCommit})` : versionLabel,
-    href: versionHref,
-    icon: ScrollText,
-    description: "View version",
-    requiresPermission: "canViewVersion" as const,
-  },
-];
 
 export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    const narrowScreen = window.matchMedia("(max-width: 60rem)");
+    const syncNavigation = () => setCollapsed(narrowScreen.matches);
+    syncNavigation();
+    narrowScreen.addEventListener("change", syncNavigation);
+    return () => narrowScreen.removeEventListener("change", syncNavigation);
+  }, []);
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>(
     () => ({
       Monitoring: pathname.startsWith("/monitoring"),
@@ -305,12 +64,12 @@ export function Sidebar() {
     <TooltipProvider delayDuration={0}>
       <aside
         className={cn(
-          "flex flex-col h-full bg-sidebar border-r border-sidebar-border transition-all duration-200",
-          collapsed ? "w-16" : "w-56",
+          "flex h-full flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border",
+          collapsed ? "w-16 shrink-0" : "w-60 shrink-0",
         )}
       >
         {/* Logo */}
-        <div className="flex items-center h-14 px-4 border-b border-sidebar-border">
+        <div className="flex items-center h-16 px-4 border-b border-sidebar-border">
           <Link href="/" className="flex items-center gap-2 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -319,7 +78,7 @@ export function Sidebar() {
               className="w-8 h-8 rounded-lg"
             />
             {!collapsed && (
-              <span className="font-semibold text-sidebar-foreground whitespace-nowrap">
+              <span className="font-semibold text-sidebar-accent-foreground whitespace-nowrap">
                 ClickLens
               </span>
             )}
@@ -327,20 +86,17 @@ export function Sidebar() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+        <nav aria-label="Main navigation" className="flex-1 p-2 space-y-1 overflow-y-auto">
+          {!collapsed && <p className="px-3 pb-2 pt-4 text-xs text-sidebar-foreground/60">Workspace</p>}
           {visibleNavigation.map((item) => {
-            const isActive = item.subItems
-              ? pathname.startsWith(item.href)
-              : pathname.startsWith(item.href);
+            const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
             // Filter sub-items based on permissions
             const visibleSubItems = item.subItems?.filter((subItem) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const req = (subItem as any).requiresPermission;
-              if (!req) return true;
+              if (!("requiresPermission" in subItem)) return true;
               if (!permissions) return false;
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              return (permissions as any)[req];
+              const permission = subItem.requiresPermission as keyof typeof permissions;
+              return permissions[permission];
             });
 
             const hasSubItems = visibleSubItems && visibleSubItems.length > 0;
@@ -356,11 +112,12 @@ export function Sidebar() {
                       <TooltipTrigger asChild>
                         <DropdownMenuTrigger asChild>
                           <button
+                            aria-label={item.name}
                             className={cn(
-                              "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors w-full",
+                              "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                               isActive
-                                ? "bg-sidebar-accent text-primary"
-                                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50",
+                                ? "bg-sidebar-accent text-sidebar-primary"
+                                : "text-sidebar-foreground/75 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
                             )}
                           >
                             <Icon className="w-5 h-5 flex-shrink-0" />
@@ -408,11 +165,12 @@ export function Sidebar() {
                 <div key={item.name} className="space-y-1">
                   <button
                     onClick={() => toggleExpanded(item.name)}
+                    aria-expanded={isExpanded}
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors w-full",
+                      "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       isActive
-                        ? "bg-sidebar-accent text-primary"
-                        : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50",
+                        ? "bg-sidebar-accent text-sidebar-primary"
+                        : "text-sidebar-foreground/75 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
                     )}
                   >
                     <Icon className="w-5 h-5 flex-shrink-0" />
@@ -438,8 +196,8 @@ export function Sidebar() {
                             className={cn(
                               "flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors",
                               isSubActive
-                                ? "bg-sidebar-accent text-primary"
-                                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50",
+                                ? "bg-sidebar-accent text-sidebar-primary"
+                                : "text-sidebar-foreground/75 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
                             )}
                           >
                             <SubIcon className="w-4 h-4 flex-shrink-0" />
@@ -457,11 +215,12 @@ export function Sidebar() {
             const linkContent = (
               <Link
                 href={item.href}
+                aria-label={collapsed ? item.name : undefined}
                 className={cn(
                   "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
                   isActive
-                    ? "bg-sidebar-accent text-primary"
-                    : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50",
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-sidebar-foreground/75 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
                 )}
               >
                 <Icon className="w-5 h-5 flex-shrink-0" />
@@ -492,15 +251,17 @@ export function Sidebar() {
 
         {/* Resources */}
         <div className="p-2 border-t border-sidebar-border space-y-1">
+          {!collapsed && <p className="px-3 pb-1 pt-2 text-xs text-sidebar-foreground/60">Resources</p>}
           {resourcesItems.map((item) => {
             const Icon = item.icon;
             const linkContent = (
               <a
                 href={item.href}
+                aria-label={collapsed ? item.name : undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50",
+                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors text-sidebar-foreground/75 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
                 )}
               >
                 <Icon className="w-5 h-5 flex-shrink-0" />
@@ -536,8 +297,9 @@ export function Sidebar() {
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
+                  aria-label={collapsed ? user.username : undefined}
                   className={cn(
-                    "w-full justify-start text-muted-foreground hover:text-foreground hover:bg-sidebar-accent",
+                    "w-full justify-start text-sidebar-foreground/75 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent",
                     collapsed && "justify-center px-2",
                   )}
                 >
@@ -589,7 +351,8 @@ export function Sidebar() {
             variant="ghost"
             size="sm"
             onClick={() => setCollapsed(!collapsed)}
-            className="w-full justify-center text-muted-foreground hover:text-foreground"
+            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+            className="w-full justify-center text-sidebar-foreground/75 hover:text-sidebar-accent-foreground"
           >
             {collapsed ? (
               <ChevronRight className="w-4 h-4" />

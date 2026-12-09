@@ -24,7 +24,7 @@ export default function SessionSettingsPage() {
     <div className="flex flex-col h-full">
       <Header title="Session Settings" />
 
-      <div className="flex-1 p-6 overflow-hidden">
+      <div className="flex-1 overflow-hidden px-6 py-6 md:px-10">
         <SettingsTable scope="session" />
       </div>
     </div>

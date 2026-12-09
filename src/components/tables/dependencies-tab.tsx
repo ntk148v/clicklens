@@ -219,7 +219,7 @@ export function DependenciesTab({
               className="w-4 h-0.5 bg-violet-500"
               style={{
                 backgroundImage:
-                  "repeating-linear-gradient(90deg, #8b5cf6 0, #8b5cf6 3px, transparent 3px, transparent 6px)",
+                  "repeating-linear-gradient(90deg, var(--chart-2) 0, var(--chart-2) 3px, transparent 3px, transparent 6px)",
               }}
             />
             <span>Dictionary</span>

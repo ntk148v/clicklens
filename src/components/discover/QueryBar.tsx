@@ -243,9 +243,9 @@ export function QueryBar({
                   </ul>
                   <p className="text-muted-foreground text-xs">
                     Press <kbd className="px-1 py-0.5 rounded bg-muted border text-[10px]">Enter</kbd> to execute
-                    {" "}&bull;{" "}
+                    <br />
                     <kbd className="px-1 py-0.5 rounded bg-muted border text-[10px]">⌘/Ctrl+Enter</kbd> from anywhere
-                    {" "}&bull;{" "}
+                    <br />
                     <kbd className="px-1 py-0.5 rounded bg-muted border text-[10px]">Esc</kbd> to cancel
                   </p>
                 </div>

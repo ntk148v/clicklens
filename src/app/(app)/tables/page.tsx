@@ -91,7 +91,7 @@ export default function TablesPage() {
   if (authLoading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -120,9 +120,9 @@ export default function TablesPage() {
     <div className="flex flex-col h-full">
       <Header title="Table Explorer" />
 
-      <div className="flex-1 flex flex-col p-4 gap-4 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 py-5 md:px-6">
         {/* Selection Bar */}
-        <Card className="p-4">
+        <div className="shrink-0 rounded-lg bg-muted/50 px-4 py-3">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-muted-foreground" />
@@ -139,7 +139,7 @@ export default function TablesPage() {
               >
                 <SelectTrigger className="w-[200px]">
                   {loadingTables ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 motion-safe:animate-spin" />
                   ) : (
                     <SelectValue placeholder="Select table" />
                   )}
@@ -161,7 +161,7 @@ export default function TablesPage() {
               </Button>
             )}
           </div>
-        </Card>
+        </div>
 
         {/* Main Content */}
         {!selectedDatabase || !selectedTable ? (
@@ -176,44 +176,44 @@ export default function TablesPage() {
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
-            className="flex-1 flex flex-col overflow-hidden"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
-            <TabsList className="grid w-full grid-cols-8">
-              <TabsTrigger value="overview" className="text-xs">
+            <TabsList className="h-auto w-full shrink-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 pb-2">
+              <TabsTrigger value="overview" className="min-w-fit flex-none text-xs">
                 <LayoutDashboard className="h-3 w-3 mr-1" />
                 Overview
               </TabsTrigger>
-              <TabsTrigger value="parts" className="text-xs">
+              <TabsTrigger value="parts" className="min-w-fit flex-none text-xs">
                 <Layers className="h-3 w-3 mr-1" />
                 Parts
               </TabsTrigger>
-              <TabsTrigger value="columns" className="text-xs">
+              <TabsTrigger value="columns" className="min-w-fit flex-none text-xs">
                 <Columns className="h-3 w-3 mr-1" />
                 Columns
               </TabsTrigger>
-              <TabsTrigger value="replicas" className="text-xs">
+              <TabsTrigger value="replicas" className="min-w-fit flex-none text-xs">
                 <Server className="h-3 w-3 mr-1" />
                 Replicas
               </TabsTrigger>
-              <TabsTrigger value="mutations" className="text-xs">
+              <TabsTrigger value="mutations" className="min-w-fit flex-none text-xs">
                 <Zap className="h-3 w-3 mr-1" />
                 Mutations
               </TabsTrigger>
-              <TabsTrigger value="merges" className="text-xs">
+              <TabsTrigger value="merges" className="min-w-fit flex-none text-xs">
                 <Combine className="h-3 w-3 mr-1" />
                 Merges
               </TabsTrigger>
-              <TabsTrigger value="dependencies" className="text-xs">
+              <TabsTrigger value="dependencies" className="min-w-fit flex-none text-xs">
                 <Network className="h-3 w-3 mr-1" />
                 Dependencies
               </TabsTrigger>
-              <TabsTrigger value="ddl" className="text-xs">
+              <TabsTrigger value="ddl" className="min-w-fit flex-none text-xs">
                 <Code className="h-3 w-3 mr-1" />
                 DDL
               </TabsTrigger>
             </TabsList>
 
-            <Card className="flex-1 mt-4 overflow-auto">
+            <div className="min-h-0 flex-1 overflow-auto rounded-lg bg-card shadow-border">
               <TabsContent
                 value="overview"
                 className="m-0 h-full"
@@ -282,7 +282,7 @@ export default function TablesPage() {
               >
                 <DdlTab database={selectedDatabase} table={selectedTable} />
               </TabsContent>
-            </Card>
+            </div>
           </Tabs>
         )}
 

@@ -544,7 +544,7 @@ export const REPLICA_SUMMARY_QUERY = getReplicaSummaryQuery();
 // Running Queries & Operations
 // =============================================================================
 
-export const getRunningQueriesQuery = (clusterName?: string) => {
+export const getRunningQueriesQuery = (clusterName?: string, preview = false) => {
   const table = clusterName
     ? `clusterAllReplicas('${clusterName}', system.processes)`
     : "system.processes";
@@ -570,6 +570,7 @@ SELECT
 FROM ${table}
 WHERE is_cancelled = 0
 ORDER BY elapsed DESC
+${preview ? "LIMIT 5" : ""}
 `;
 };
 

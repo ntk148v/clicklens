@@ -135,7 +135,7 @@ export function HistoryTab({
   }
 
   return (
-    <div className="space-y-4 p-4 h-full flex flex-col">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       {/* Filters */}
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-4 p-1">

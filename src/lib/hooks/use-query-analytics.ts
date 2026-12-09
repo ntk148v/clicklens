@@ -97,8 +97,9 @@ function useQueryData<T>(
 // Query Analytics Hooks
 // =============================================================================
 
-export function useRunningQueries(refreshInterval: number = 0) {
-  return useQueryData<RunningQuery[]>("/api/clickhouse/queries/running", {
+export function useRunningQueries(refreshInterval: number = 0, preview = false) {
+  const endpoint = preview ? "/api/clickhouse/queries/running?preview=1" : "/api/clickhouse/queries/running";
+  return useQueryData<RunningQuery[]>(endpoint, {
     refreshInterval,
   });
 }

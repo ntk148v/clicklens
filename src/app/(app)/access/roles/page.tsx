@@ -487,7 +487,7 @@ export default function RolesPage() {
   if (authLoading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        <Loader2 className="w-8 h-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -510,10 +510,10 @@ export default function RolesPage() {
     <div className="flex flex-col h-full">
       <Header title="Roles"></Header>
 
-      <div className="flex-1 p-6 space-y-6 h-full flex flex-col overflow-hidden">
+      <div className="flex-1 space-y-6 h-full min-h-0 flex flex-col overflow-hidden px-6 py-6 md:px-10">
         {loading ? (
           <div className="flex items-center justify-center h-64">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            <Loader2 className="w-8 h-8 motion-safe:animate-spin text-muted-foreground" />
           </div>
         ) : error ? (
           <Card className="border-destructive/50 bg-destructive/10">
@@ -541,7 +541,7 @@ export default function RolesPage() {
               <p className="text-sm text-muted-foreground">
                 System-managed roles that enable UI features. View only.
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {featureRoles.map((role) => (
                   <Card
                     key={role.id}
@@ -590,7 +590,7 @@ export default function RolesPage() {
                   >
                     <RefreshCw
                       className={`w-4 h-4 mr-1 ${
-                        loading ? "animate-spin" : ""
+                        loading ? "motion-safe:animate-spin" : ""
                       }`}
                     />
                     Refresh
@@ -739,7 +739,7 @@ export default function RolesPage() {
                                       <Badge
                                         key={i}
                                         variant="secondary"
-                                        className="text-xs font-mono"
+                                        className="text-xs"
                                       >
                                         {dp.privileges.join(",")} on{" "}
                                         {dp.database}.{dp.table}
@@ -783,7 +783,7 @@ export default function RolesPage() {
                                       onClick={(e) => e.stopPropagation()}
                                     >
                                       {deleting === role.name ? (
-                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        <Loader2 className="w-4 h-4 motion-safe:animate-spin" />
                                       ) : (
                                         <Trash2 className="w-4 h-4" />
                                       )}
@@ -964,7 +964,7 @@ export default function RolesPage() {
                       >
                         <div className="flex items-center gap-2">
                           <Database className="w-4 h-4 text-muted-foreground" />
-                          <span className="font-mono text-sm">
+                          <span className="text-sm">
                             {dp.privileges.join(", ")} on {dp.database}.
                             {dp.table}
                           </span>
@@ -1134,7 +1134,7 @@ export default function RolesPage() {
                 <Button onClick={handleSave} disabled={saving}>
                   {saving ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                      <Loader2 className="w-4 h-4 mr-1 motion-safe:animate-spin" />
                       {isEditing ? "Saving..." : "Creating..."}
                     </>
                   ) : isEditing ? (

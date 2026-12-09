@@ -62,7 +62,7 @@ function TableNodeComponent({ data }: { data: TableNodeData }) {
   return (
     <div
       className={cn(
-        "px-3 py-2 rounded-lg border-2 bg-background shadow-sm min-w-[140px] transition-all",
+        "px-3 py-2 rounded-lg border-2 bg-background shadow-sm min-w-[140px] transition-colors",
         data.isSelected && "border-primary ring-2 ring-primary/20",
         data.isConnected &&
           !data.isSelected &&

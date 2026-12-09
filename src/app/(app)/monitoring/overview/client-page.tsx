@@ -39,7 +39,7 @@ export function MonitoringOverviewClient({ initialData }: MonitoringOverviewClie
   if (authLoading || !permissions?.canViewCluster) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function MonitoringOverviewClient({ initialData }: MonitoringOverviewClie
         }
       />
 
-      <div className="flex-1 p-4 md:p-6 overflow-auto">
+      <div className="mx-auto w-full max-w-[1600px] flex-1 overflow-auto p-4 md:p-6">
         <OverviewTab
           key={`overview-${refreshKey}`}
           refreshInterval={interval * 1000}

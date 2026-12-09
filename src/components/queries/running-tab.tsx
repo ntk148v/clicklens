@@ -199,7 +199,7 @@ export function RunningTab({ refreshInterval }: RunningTabProps) {
               disabled={killingId === query.query_id}
             >
               {killingId === query.query_id ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <Loader2 className="h-3 w-3 motion-safe:animate-spin" />
               ) : (
                 <XOctagon className="h-3 w-3" />
               )}
@@ -230,7 +230,7 @@ export function RunningTab({ refreshInterval }: RunningTabProps) {
   if (isLoading && !data) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -263,7 +263,7 @@ export function RunningTab({ refreshInterval }: RunningTabProps) {
   }
 
   return (
-    <div className="space-y-4 p-4 h-full flex flex-col">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       {/* Summary */}
       <div className="flex items-center justify-between flex-none">
         <div className="flex items-center gap-4">

@@ -103,7 +103,7 @@ export default function SqlConsolePage() {
   if (authLoading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -185,7 +185,7 @@ export default function SqlConsolePage() {
             >
               {activeQueryTab?.isRunning ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                  <Loader2 className="w-4 h-4 mr-1 motion-safe:animate-spin" />
                   Running...
                 </>
               ) : (
@@ -201,6 +201,7 @@ export default function SqlConsolePage() {
                   size="sm"
                   disabled={!activeQueryTab || activeQueryTab.isRunning}
                   className="rounded-l-none border-l-0 px-2"
+                  aria-label="Run options"
                 >
                   <ChevronDown className="w-4 h-4" />
                 </Button>
@@ -353,9 +354,9 @@ export default function SqlConsolePage() {
                       data={activeQueryTab.explainResult.data}
                     />
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full p-8 overflow-auto">
-                      <div className="max-w-2xl w-full space-y-6">
-                        <div className="text-center space-y-2">
+                    <div className="flex h-full flex-col overflow-auto px-6 py-10 md:px-10">
+                      <div className="w-full max-w-4xl space-y-8">
+                        <div className="space-y-2">
                           <h2 className="text-xl font-semibold">
                             Welcome to SQL Console
                           </h2>
@@ -368,7 +369,7 @@ export default function SqlConsolePage() {
                           <h3 className="text-sm font-medium">
                             Keyboard Shortcuts
                           </h3>
-                          <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                             <div className="flex items-center justify-between">
                               <span className="text-muted-foreground">
                                 Run all queries
@@ -423,42 +424,36 @@ export default function SqlConsolePage() {
                               href="https://clickhouse.com/docs/en/sql-reference"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex flex-col items-center p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors group"
+                              className="flex min-w-0 items-start gap-3 border-t border-border py-4 text-left transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group"
                             >
-                              <FileText className="w-6 h-6 mb-2 text-muted-foreground group-hover:text-foreground" />
-                              <span className="text-sm font-medium">
-                                SQL Reference
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                Syntax & statements
+                              <FileText className="w-5 h-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                              <span className="flex min-w-0 flex-col gap-1">
+                                <span className="text-sm font-medium">SQL Reference</span>
+                                <span className="text-xs text-muted-foreground">Syntax & statements</span>
                               </span>
                             </a>
                             <a
                               href="https://clickhouse.com/docs/en/sql-reference/functions"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex flex-col items-center p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors group"
+                              className="flex min-w-0 items-start gap-3 border-t border-border py-4 text-left transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group"
                             >
-                              <Play className="w-6 h-6 mb-2 text-muted-foreground group-hover:text-foreground" />
-                              <span className="text-sm font-medium">
-                                Functions
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                Built-in functions
+                              <Play className="w-5 h-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                              <span className="flex min-w-0 flex-col gap-1">
+                                <span className="text-sm font-medium">Functions</span>
+                                <span className="text-xs text-muted-foreground">Built-in functions</span>
                               </span>
                             </a>
                             <a
                               href="https://clickhouse.com/docs/en/sql-reference/data-types"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex flex-col items-center p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors group"
+                              className="flex min-w-0 items-start gap-3 border-t border-border py-4 text-left transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring group"
                             >
-                              <AlertCircle className="w-6 h-6 mb-2 text-muted-foreground group-hover:text-foreground" />
-                              <span className="text-sm font-medium">
-                                Data Types
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                Type reference
+                              <AlertCircle className="w-5 h-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                              <span className="flex min-w-0 flex-col gap-1">
+                                <span className="text-sm font-medium">Data Types</span>
+                                <span className="text-xs text-muted-foreground">Type reference</span>
                               </span>
                             </a>
                           </div>

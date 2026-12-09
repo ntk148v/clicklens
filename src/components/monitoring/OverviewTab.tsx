@@ -5,9 +5,9 @@ import {
   Database,
   Cpu,
   Network,
-  XCircle,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api/client";
+import { useAuth } from "@/components/auth";
 import { useHealthChecks } from "@/lib/hooks/use-monitoring";
 import {
   getMinTimeFromRange,
@@ -16,12 +16,12 @@ import {
 } from "@/lib/types/discover";
 import type { DashboardResponse } from "@/services/monitoring";
 import { mergeDashboardData } from "./merge-dashboard-data";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { DataSourceBadge } from "@/components/ui/data-source-badge";
 import { ErrorDisplay } from "@/components/ui/error-display";
 import { MonitoringOverviewSkeleton } from "@/components/monitoring/MonitoringOverviewSkeleton";
-import { ClusterInfo, NodeInfo, HealthSummary, MetricsGrid } from "@/components/monitoring/dashboard";
+import { MetricsGrid } from "@/components/monitoring/dashboard";
+import { OperationsSummary } from "@/components/monitoring/dashboard/OperationsSummary";
+import { LiveQueries } from "@/components/monitoring/dashboard/LiveQueries";
 
 interface OverviewTabProps {
   refreshInterval?: number;
@@ -29,7 +29,8 @@ interface OverviewTabProps {
   initialData?: DashboardResponse | null;
 }
 
-export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
+export function OverviewTab({ timeRange, initialData, refreshInterval = 0 }: OverviewTabProps) {
+  const { permissions } = useAuth();
   const [data, setData] = useState<DashboardResponse | null>(initialData || null);
   const [isLoading, setIsLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
       const params = getApiParams();
       
       // Use incremental fetch if available
-      if (hasDataRef.current && lastFetchTimeRef.current) {
+      if (timeRange.type !== "absolute" && hasDataRef.current && lastFetchTimeRef.current) {
           params.set("minTime", lastFetchTimeRef.current);
       }
 
@@ -96,8 +97,10 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
         const newData = result.data as DashboardResponse;
         
         setData((prevData) => {
-            if (!prevData || !hasDataRef.current || !lastFetchTimeRef.current) return newData;
-            return mergeDashboardData(prevData, newData);
+            if (timeRange.type === "absolute" || !prevData || !hasDataRef.current || !lastFetchTimeRef.current) return newData;
+            const fromTime = Date.parse(params.get("from") || "");
+            const windowMs = Number.isFinite(fromTime) ? Date.now() - fromTime : undefined;
+            return mergeDashboardData(prevData, newData, windowMs);
         });
 
         hasDataRef.current = true;
@@ -112,7 +115,7 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [getApiParams]);
+  }, [getApiParams, timeRange.type]);
 
   useEffect(() => {
     // When apiParams changes (e.g. time range change), we want a full refresh, not incremental.
@@ -121,6 +124,13 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
     fetchData();
   }, [fetchData]);
 
+  useEffect(() => {
+    if (refreshInterval <= 0) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void fetchData();
+    }, refreshInterval);
+    return () => window.clearInterval(timer);
+  }, [fetchData, refreshInterval]);
 
   if (error) {
     return (
@@ -168,21 +178,34 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
   ] : [];
 
   return (
-    <div className="space-y-6">
-      {/* Cluster Info + Nodes */}
-      {data?.cluster && <ClusterInfo cluster={data.cluster} />}
+    <div className="mx-auto w-full max-w-[1600px] space-y-5">
+      {data && (
+        <>
+          <OperationsSummary
+            server={data.server}
+            cluster={data.cluster}
+            health={healthData}
+            healthLoading={healthLoading}
+          />
+          <MetricsGrid
+            title="Key activity"
+            icon={null}
+            charts={[clickhouseCharts[0], clickhouseCharts[1], systemCharts[1], clickhouseCharts[3]]}
+            nodes={nodes}
+            isLoading={isLoading}
+            hideHeading
+            highlight
+          />
+        </>
+      )}
 
-      {/* Single Node Info */}
-      {!data?.cluster && data && <NodeInfo server={data.server} />}
-
-      {/* Health Summary */}
-      <HealthSummary data={healthData} isLoading={healthLoading} />
+      {permissions?.canViewProcesses && <LiveQueries refreshInterval={refreshInterval} />}
 
       {/* ClickHouse Specific Metrics */}
       <MetricsGrid 
         title="ClickHouse Metrics" 
         icon={<Database className="w-5 h-5" />} 
-        charts={clickhouseCharts} 
+        charts={clickhouseCharts.filter((_, index) => index !== 0 && index !== 1 && index !== 3)}
         nodes={nodes} 
         isLoading={isLoading} 
       />
@@ -191,7 +214,7 @@ export function OverviewTab({ timeRange, initialData }: OverviewTabProps) {
       <MetricsGrid 
         title="System Health" 
         icon={<Cpu className="w-5 h-5" />} 
-        charts={systemCharts} 
+        charts={systemCharts.filter((_, index) => index !== 1)}
         nodes={nodes} 
         isLoading={isLoading} 
       />

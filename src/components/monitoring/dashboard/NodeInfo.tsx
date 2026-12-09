@@ -13,11 +13,11 @@ interface NodeInfoProps {
 export function NodeInfo({ server }: NodeInfoProps) {
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium flex items-center gap-2">
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-3 text-sm font-medium">
           <Server className="w-4 h-4" />
           {server.hostname}
-          <Badge variant="outline" className="ml-auto">
+          <Badge variant="outline" className="sm:ml-auto">
             v{server.version}
           </Badge>
           <Badge variant="outline">

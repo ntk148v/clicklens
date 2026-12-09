@@ -6,19 +6,33 @@ import type { DashboardResponse, TimeSeriesPoint } from "@/services/monitoring";
 export function mergeDashboardData(
   current: DashboardResponse,
   incoming: DashboardResponse,
+  windowMs?: number,
 ): DashboardResponse {
+  const withinWindow = (points: TimeSeriesPoint[]): TimeSeriesPoint[] => {
+    if (!windowMs || windowMs <= 0 || points.length === 0) return points;
+    const latest = points.reduce((max, point) => {
+      const timestamp = Date.parse(point.t.replace(" ", "T"));
+      return Number.isFinite(timestamp) ? Math.max(max, timestamp) : max;
+    }, -Infinity);
+    if (!Number.isFinite(latest)) return points;
+    return points.filter((point) => {
+      const timestamp = Date.parse(point.t.replace(" ", "T"));
+      return !Number.isFinite(timestamp) || timestamp >= latest - windowMs;
+    });
+  };
+
   // Helper to merge a specific time series array
   const mergeSeries = (
     curr: TimeSeriesPoint[],
     inc: TimeSeriesPoint[],
   ): TimeSeriesPoint[] => {
-    if (!curr?.length) return inc || [];
-    if (!inc?.length) return curr || [];
+    if (!curr?.length) return withinWindow(inc || []);
+    if (!inc?.length) return withinWindow(curr || []);
 
     // Fast path: If incoming is completely newer, just concat
     // (Assumes data from ClickHouse is already sorted by time)
     if (curr[curr.length - 1].t < inc[0].t) {
-      return curr.concat(inc);
+      return withinWindow(curr.concat(inc));
     }
 
     // Merge with dictionary (faster allocation than Map for strings)
@@ -34,9 +48,9 @@ export function mergeDashboardData(
     }
 
     // Sort by ISO string lexicographically instead of expensive new Date()
-    return Object.values(dict).sort((a, b) =>
+    return withinWindow(Object.values(dict).sort((a, b) =>
       a.t < b.t ? -1 : a.t > b.t ? 1 : 0,
-    );
+    ));
   };
 
   return {

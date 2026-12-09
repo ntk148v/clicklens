@@ -31,7 +31,7 @@ export default function SessionLogsPage() {
           </div>
         }
       />
-      <div className="p-4 md:p-6 flex-1 overflow-hidden">
+      <div className="flex-1 overflow-hidden px-6 py-6 md:px-10">
         <LogsViewer
           source="session_log"
           timeRange={flexibleRange}

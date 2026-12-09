@@ -34,7 +34,7 @@ interface RunningQueriesResponse {
   };
 }
 
-export async function GET(): Promise<NextResponse<RunningQueriesResponse>> {
+export async function GET(request: Request): Promise<NextResponse<RunningQueriesResponse>> {
   try {
     const session = await getSession();
     if (!session.isLoggedIn || !session.user) {
@@ -85,7 +85,10 @@ export async function GET(): Promise<NextResponse<RunningQueriesResponse>> {
     const clusterName = await getClusterName(client, lensConfig.clusterId);
 
     const result = await client.query<RunningQuery>(
-      getRunningQueriesQuery(clusterName)
+      getRunningQueriesQuery(
+        clusterName,
+        new URL(request.url).searchParams.get("preview") === "1",
+      )
     );
 
     return NextResponse.json({

@@ -26,7 +26,7 @@ export default function MonitoringKeeperPage() {
   if (authLoading || !permissions?.canViewCluster) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="h-8 w-8 motion-safe:animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default function MonitoringKeeperPage() {
         }
       />
 
-      <div className="flex-1 p-4 md:p-6 overflow-auto">
+      <div className="mx-auto w-full max-w-[1200px] flex-1 overflow-auto p-4 md:p-6">
         <KeeperTab
           key={`keeper-${refreshKey}`}
           refreshInterval={interval * 1000}

@@ -1,3 +1,5 @@
+/* Hallmark · redesign: full · scope: app · system: DESIGN.md · v2.0.0 */
+/* Critique: prioritize navigation and readable working surfaces. */
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -62,6 +64,14 @@
 
 /* Light theme (Vercel-inspired + Yellow Primary) */
 :root {
+  --dark-tone-0: #0a0a0a;
+  --dark-tone-1: #111111;
+  --dark-tone-2: #171717;
+  --dark-tone-3: #262626;
+  --dark-tone-4: #a1a1a1;
+  --dark-tone-5: #dc2626;
+  --dark-tone-6: #fafafa;
+  --dark-tone-7: #faff69;
   --radius: 0.5rem;
 
   --background: #ffffff;
@@ -84,6 +94,7 @@
   --ring: #0072f5;
 
   /* Chart colors */
+  --cockpit-chart: #b88a00;
   --chart-1: #0a72ef;
   --chart-2: #de1d8d;
   --chart-3: #f59e0b;
@@ -108,34 +119,35 @@
 
 /* Dark theme (ClickLens Black + Yellow Primary + Vercel Depth) */
 .dark {
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --card: #111111;
-  --card-foreground: #fafafa;
-  --popover: #111111;
-  --popover-foreground: #fafafa;
-  --primary: #faff69;
-  --primary-foreground: #0a0a0a;
-  --secondary: #171717;
-  --secondary-foreground: #fafafa;
-  --muted: #171717;
-  --muted-foreground: #a1a1a1;
-  --accent: #171717;
-  --accent-foreground: #fafafa;
-  --destructive: #dc2626;
-  --border: #262626;
-  --input: #262626;
-  --ring: #faff69;
+  --cockpit-chart: #faff69;
+  --background: var(--dark-tone-0);
+  --foreground: var(--dark-tone-6);
+  --card: var(--dark-tone-1);
+  --card-foreground: var(--dark-tone-6);
+  --popover: var(--dark-tone-1);
+  --popover-foreground: var(--dark-tone-6);
+  --primary: var(--dark-tone-7);
+  --primary-foreground: var(--dark-tone-0);
+  --secondary: var(--dark-tone-2);
+  --secondary-foreground: var(--dark-tone-6);
+  --muted: var(--dark-tone-2);
+  --muted-foreground: var(--dark-tone-4);
+  --accent: var(--dark-tone-2);
+  --accent-foreground: var(--dark-tone-6);
+  --destructive: var(--dark-tone-5);
+  --border: var(--dark-tone-3);
+  --input: var(--dark-tone-3);
+  --ring: var(--dark-tone-7);
 
   /* Sidebar */
-  --sidebar: #0a0a0a;
-  --sidebar-foreground: #a1a1a1;
-  --sidebar-primary: #faff69;
-  --sidebar-primary-foreground: #0a0a0a;
-  --sidebar-accent: #171717;
-  --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: #262626;
-  --sidebar-ring: #faff69;
+  --sidebar: var(--dark-tone-0);
+  --sidebar-foreground: var(--dark-tone-4);
+  --sidebar-primary: var(--dark-tone-7);
+  --sidebar-primary-foreground: var(--dark-tone-0);
+  --sidebar-accent: var(--dark-tone-2);
+  --sidebar-accent-foreground: var(--dark-tone-6);
+  --sidebar-border: var(--dark-tone-3);
+  --sidebar-ring: var(--dark-tone-7);
 }
 
 @layer base {
@@ -251,5 +263,18 @@
   /* Data Table Styles (retained for consistency) */
   .data-table-cell {
     @apply py-1.5 px-4 font-mono text-xs;
+  }
+}
+
+html, body {
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }
